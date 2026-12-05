@@ -14,6 +14,7 @@ import {
   MAX_CONTEXT_TURNS,
   MAX_IDLE_MS,
   openNoteBySlug,
+  planAssistantQuery,
   queryLocalAssistant,
   sanitizeUnresolvedText,
   shouldRefreshConversation,
@@ -438,5 +439,44 @@ describe('Capa 2 (cloudAdapter y contrato de seguridad de teacher-help-assistant
     expect(source).toContain('NVIDIA_VISION_MODELS')
     expect(source).toContain('GEMINI_VISION_MODELS')
     expect(source).toContain('NVIDIA_TEXT_MODELS')
+
+    // Orden ascendente desde modelos Flash-Lite más livianos hacia modelos superiores
+    const idx31 = source.indexOf("'gemini-3.1-flash-lite'")
+    const idx35 = source.indexOf("'gemini-3.5-flash-lite'")
+    const idx36 = source.indexOf("'gemini-3.6-flash'")
+    const idx38 = source.indexOf("'gemini-3.8-flash'")
+    const idx4h = source.indexOf("'gemini-4-hydrogen'")
+    expect(idx31).toBeGreaterThan(-1)
+    expect(idx31).toBeLessThan(idx35)
+    expect(idx35).toBeLessThan(idx36)
+    expect(idx36).toBeLessThan(idx38)
+    expect(idx38).toBeLessThan(idx4h)
+  })
+
+  it('prioriza Capa 2 cuando hay internet dejando Capa 1 como guía GraphRAG y respaldo offline', () => {
+    const onlinePlan = planAssistantQuery(
+      'Como creo y abro una sala para mis alumnos',
+      makeContext({ isOnline: true, view: 'rooms' }),
+      true
+    )
+    expect(onlinePlan.localAnswer.kind).toBe('note')
+    expect(onlinePlan.shouldUseCloud).toBe(true)
+    expect(onlinePlan.graphRagPrimarySlug).toBe(onlinePlan.localAnswer.note?.slug)
+
+    const greetingPlan = planAssistantQuery(
+      'Hola buenas tardes',
+      makeContext({ isOnline: true, view: 'rooms' }),
+      true
+    )
+    expect(greetingPlan.localAnswer.kind).toBe('greeting')
+    expect(greetingPlan.shouldUseCloud).toBe(false)
+
+    const offlinePlan = planAssistantQuery(
+      'Como creo y abro una sala para mis alumnos',
+      makeContext({ isOnline: false, view: 'rooms' }),
+      true
+    )
+    expect(offlinePlan.localAnswer.kind).toBe('note')
+    expect(offlinePlan.shouldUseCloud).toBe(false)
   })
 })

@@ -8,7 +8,7 @@ import {
   extractTeacherFirstName,
   getContextualQuickChips,
   openNoteBySlug,
-  queryLocalAssistant,
+  planAssistantQuery,
   recordUnresolvedCase,
   shouldRefreshConversation,
   trimHistoryForAI,
@@ -31,6 +31,7 @@ interface ChatEntry {
   suggestCapture?: boolean
   feedbackState?: 'helpful' | 'unresolved'
   cloudAnswer?: string
+  cloudNotice?: string
   cloudLoading?: boolean
   isGreeting?: boolean
   isNotice?: boolean
@@ -708,7 +709,19 @@ export function TeacherAssistantWidget({
               ...item,
               cloudLoading: false,
               cloudAnswer: response.answer,
+              cloudNotice: undefined,
               text: response.answer,
+            }
+          }
+          // Si Capa 1 ya encontró una guía verificada, no taparla con el mensaje de error
+          if (item.answer?.kind === 'note') {
+            return {
+              ...item,
+              cloudLoading: false,
+              cloudAnswer: undefined,
+              cloudNotice:
+                response.error ??
+                'No pude conectar con la asistencia en línea ahora; te muestro la guía integrada de EvaluEdu.',
             }
           }
           return {
@@ -721,7 +734,16 @@ export function TeacherAssistantWidget({
     } catch {
       setMessages((prev) =>
         prev.map((item) =>
-          item.id === params.botId ? { ...item, cloudLoading: false } : item
+          item.id === params.botId
+            ? {
+                ...item,
+                cloudLoading: false,
+                cloudNotice:
+                  item.answer?.kind === 'note'
+                    ? 'No hubo conexión estable; te muestro la guía integrada de EvaluEdu.'
+                    : item.cloudNotice,
+              }
+            : item
         )
       )
     }
@@ -730,7 +752,12 @@ export function TeacherAssistantWidget({
   const pushConversationTurn = (
     userLabel: string,
     answer: LocalAnswerResult,
-    options?: { originQuery?: string; screenshot?: CapturedScreenshot; autoCloud?: boolean }
+    options?: {
+      originQuery?: string
+      screenshot?: CapturedScreenshot
+      autoCloud?: boolean
+      graphRagPrimarySlug?: string
+    }
   ) => {
     const refreshed = maybeRefreshContext(false)
     const now = Date.now()
@@ -782,6 +809,7 @@ export function TeacherAssistantWidget({
 
     if (willCallCloud) {
       const contextualSlug =
+        options?.graphRagPrimarySlug ??
         answer.note?.slug ??
         answer.alternatives[0]?.slug ??
         getContextualQuickChips(context)[0]?.noteSlug
@@ -852,13 +880,12 @@ export function TeacherAssistantWidget({
       return
     }
 
-    const result = queryLocalAssistant(clean, context)
-    const shouldEscalateAutomatically =
-      result.kind === 'fallback' && Boolean(aiAdapter) && context.isOnline
+    const plan = planAssistantQuery(clean, context, Boolean(aiAdapter))
 
-    pushConversationTurn(clean, result, {
+    pushConversationTurn(clean, plan.localAnswer, {
       originQuery: clean,
-      autoCloud: shouldEscalateAutomatically,
+      autoCloud: plan.shouldUseCloud,
+      graphRagPrimarySlug: plan.graphRagPrimarySlug,
     })
   }
 
@@ -1115,6 +1142,9 @@ export function TeacherAssistantWidget({
                         >
                           {showFull ? 'Ver resumen breve ▲' : 'Ver paso a paso completo ▼'}
                         </button>
+                      )}
+                      {entry.cloudNotice && (
+                        <p className="ta-capture-notice">{entry.cloudNotice}</p>
                       )}
                     </>
                   ) : null}

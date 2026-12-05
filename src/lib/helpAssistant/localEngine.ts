@@ -508,6 +508,39 @@ export function queryLocalAssistant(
   )
 }
 
+export interface AssistantQueryPlan {
+  localAnswer: LocalAnswerResult
+  shouldUseCloud: boolean
+  graphRagPrimarySlug?: string
+}
+
+/**
+ * Ejecuta Capa 1 como ruta inicial para orientar a la IA (GraphRAG) y decide
+ * si la respuesta final debe generarse en Capa 2:
+ * - Con internet y adaptador activo: prioriza Capa 2 para toda consulta real,
+ *   resolviendo localmente solo saludos o agradecimientos puros para ahorrar cuota.
+ * - Sin internet: Capa 1 responde de forma autónoma con las guías integradas.
+ */
+export function planAssistantQuery(
+  rawQuery: string,
+  context: AssistantRuntimeContext,
+  hasCloudAdapter: boolean
+): AssistantQueryPlan {
+  const localAnswer = queryLocalAssistant(rawQuery, context)
+  const isSimpleCourtesy = localAnswer.kind === 'greeting' || localAnswer.kind === 'thanks'
+  const shouldUseCloud = Boolean(hasCloudAdapter && context.isOnline && !isSimpleCourtesy)
+  const graphRagPrimarySlug =
+    localAnswer.note?.slug ??
+    localAnswer.alternatives[0]?.slug ??
+    getContextualQuickChips(context)[0]?.noteSlug
+
+  return {
+    localAnswer,
+    shouldUseCloud,
+    graphRagPrimarySlug,
+  }
+}
+
 /**
  * Elimina correos electrónicos y números telefónicos antes de almacenar
  * cualquier consulta no resuelta para la Bandeja de Entrada (`Inbox_Incidencias.md`).

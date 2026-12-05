@@ -19,26 +19,29 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+// Orden ascendente (menor peso/latencia y menor saturación primero -> modelos superiores como respaldo)
 const DEFAULT_GEMINI_TEXT_MODELS = [
+  'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
   'gemini-flash-lite-latest',
-  'gemini-flash-latest',
+  'gemini-3.6-flash',
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
 ]
 
 const DEFAULT_GEMINI_VISION_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
-  'gemini-flash-latest',
   'gemini-flash-lite-latest',
+  'gemini-3.6-flash',
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
 ]
 
 const DEFAULT_NVIDIA_VISION_MODELS = [
   'google/gemma-3-12b-it',
-  'google/gemma-3-27b-it',
   'meta/llama-3.2-11b-vision-instruct',
+  'google/gemma-3-27b-it',
   'meta/llama-3.2-90b-vision-instruct',
 ]
 
@@ -48,7 +51,7 @@ const DEFAULT_NVIDIA_TEXT_MODELS = [
   'meta/llama-3.3-70b-instruct',
 ]
 
-const TEXT_TIMEOUT_MS = 10_000
+const TEXT_TIMEOUT_MS = 7_500
 const NVIDIA_VISION_TIMEOUT_MS = 8_000
 const GEMINI_VISION_TIMEOUT_MS = 16_000
 const MAX_QUERY_CHARS = 500
@@ -64,8 +67,8 @@ const minuteBuckets = new Map<string, Bucket>()
 const dailyTextBuckets = new Map<string, Bucket>()
 const dailyVisionBuckets = new Map<string, Bucket>()
 
-const MAX_PER_MINUTE = 8
-const MAX_TEXT_PER_DAY = 30
+const MAX_PER_MINUTE = 10
+const MAX_TEXT_PER_DAY = 45
 const MAX_VISION_PER_DAY = 8
 
 function json(payload: unknown, status = 200, extraHeaders?: Record<string, string>) {
