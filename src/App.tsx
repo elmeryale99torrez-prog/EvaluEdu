@@ -1946,7 +1946,15 @@ function App() {
 
     const existingAct = activities.find((item) => item.id === updated.id)
     const editUpdatedAt = nextMonotonicTimestamp(updated.updatedAt ?? existingAct?.updatedAt)
-    const updatedWithStamp: Activity = { ...updated, updatedAt: editUpdatedAt }
+    const sanitizedDetails =
+      updated.details && !updated.needsRepair && updated.details._importRepair
+        ? (() => {
+            const rest = { ...updated.details }
+            delete rest._importRepair
+            return Object.keys(rest).length ? rest : undefined
+          })()
+        : updated.details
+    const updatedWithStamp: Activity = { ...updated, details: sanitizedDetails, updatedAt: editUpdatedAt }
 
     setActivities((current) => current.map((item) => (item.id === updated.id ? updatedWithStamp : item)))
     setEditingActivity(null)
@@ -2105,17 +2113,45 @@ function App() {
       return false
     }
     const cloudActivities = (activityRows as CloudActivityRow[]).map(cloudActivityToLocal)
-    const cloudByKey = new Map(cloudActivities.map((activity) => [activity.type + '|' + activity.title, activity]))
+    const localToCloud = new Map<string, Activity>()
+    if (cloudActivities.length === generated.length) {
+      generated.forEach((localAct, idx) => {
+        const cloudAct = cloudActivities[idx]
+        if (cloudAct) localToCloud.set(localAct.id, cloudAct)
+      })
+    } else {
+      const cloudBuckets = new Map<string, Activity[]>()
+      cloudActivities.forEach((activity) => {
+        const bucketKey = `${activity.type}|${activity.title}|${activity.prompt}`
+        const list = cloudBuckets.get(bucketKey) ?? []
+        list.push(activity)
+        cloudBuckets.set(bucketKey, list)
+      })
+      generated.forEach((localAct) => {
+        const bucketKey = `${localAct.type}|${localAct.title}|${localAct.prompt}`
+        const match = cloudBuckets.get(bucketKey)?.shift()
+        if (match) localToCloud.set(localAct.id, match)
+      })
+    }
+
     setActivities((current) => current.map((item) => {
-      const isFromThisTemplate = generated.some((local) => local.id === item.id)
-      if (!isFromThisTemplate) return item
-      const cloud = cloudByKey.get(item.type + '|' + item.title)
+      const cloud = localToCloud.get(item.id)
       if (!cloud) return item
       const currentStatus = item.status
       if (currentStatus !== cloud.status && supabase && authProfile) {
         void supabase.from('activities').update({ status: currentStatus }).eq('id', cloud.id).eq('owner_id', authProfile.id)
       }
-      return { ...cloud, status: currentStatus }
+      return {
+        ...cloud,
+        status: currentStatus,
+        ...(item.needsRepair
+          ? {
+              needsRepair: true,
+              repairReason: item.repairReason,
+              rawImport: item.rawImport,
+            }
+          : {}),
+      }
     }))
     notify('Plantilla y actividades sincronizadas con Supabase.')
     markSynced()
@@ -2344,6 +2380,11 @@ function App() {
 
       const repairActivities: Activity[] = (importPayload.activitiesNeedingRepair as ActivityNeedingRepair[]).map((item, index) => {
         const base = item.partialActivity || {}
+        const repairMeta = {
+          needsRepair: true,
+          repairReason: item.reason,
+          rawImport: item.raw,
+        }
         return {
           id: base.id || `a${stamp}-repair-${index}`,
           templateId: savedTemplate.id,
@@ -2355,7 +2396,7 @@ function App() {
           options: base.options || [],
           answer: base.answer || '',
           feedback: base.feedback || '',
-          details: base.details,
+          details: { ...(base.details ?? {}), _importRepair: repairMeta },
           status: 'pending' as const,
           needsRepair: true,
           repairReason: item.reason,
@@ -2400,6 +2441,10 @@ function App() {
     show('proposals')
   }
   const reviewActivity = (id: string, status: 'published' | 'draft') => {
+    const target = activities.find((item) => item.id === id)
+    if (status === 'published' && target?.needsRepair) {
+      return notify('Corrige primero esta actividad en el editor antes de aprobarla.')
+    }
     setActivities((current) => current.map((item) => item.id === id ? { ...item, status } : item))
     if (supabase && authProfile && isCloudId(id)) {
       const ownerId = authProfile.id
@@ -2413,12 +2458,17 @@ function App() {
 
   const reviewBatch = (ids: string[], status: 'published' | 'draft') => {
     if (!ids.length) return
-    const idSet = new Set(ids)
+    const repairBlockedIds = new Set(activities.filter((item) => item.needsRepair).map((item) => item.id))
+    const eligibleIds = status === 'published' ? ids.filter((id) => !repairBlockedIds.has(id)) : ids
+    if (!eligibleIds.length) {
+      return notify('Corrige primero las actividades con observaciones antes de publicarlas.')
+    }
+    const idSet = new Set(eligibleIds)
     setActivities((current) => current.map((item) => idSet.has(item.id) ? { ...item, status } : item))
     if (supabase && authProfile) {
       const client = supabase
       const ownerId = authProfile.id
-      const cloudIds = ids.filter(isCloudId)
+      const cloudIds = eligibleIds.filter(isCloudId)
       if (cloudIds.length > 0) {
         void client.from('activities').update({ status }).in('id', cloudIds).eq('owner_id', ownerId).then(({ error }) => {
           if (error) {
@@ -2429,16 +2479,21 @@ function App() {
         })
       }
     }
-    notify(status === 'published' ? `${ids.length} propuesta${ids.length === 1 ? '' : 's'} aprobada${ids.length === 1 ? '' : 's'} y publicada${ids.length === 1 ? '' : 's'}.` : `${ids.length} propuesta${ids.length === 1 ? '' : 's'} devuelta${ids.length === 1 ? '' : 's'} a borradores.`)
+    notify(status === 'published' ? `${eligibleIds.length} propuesta${eligibleIds.length === 1 ? '' : 's'} aprobada${eligibleIds.length === 1 ? '' : 's'} y publicada${eligibleIds.length === 1 ? '' : 's'}.` : `${eligibleIds.length} propuesta${eligibleIds.length === 1 ? '' : 's'} devuelta${eligibleIds.length === 1 ? '' : 's'} a borradores.`)
   }
 
   const createRoomFromProposals = (activityIds: string[]) => {
     if (!activityIds.length) return
-    const idSet = new Set(activityIds)
+    const repairBlockedIds = new Set(activities.filter((item) => item.needsRepair).map((item) => item.id))
+    const eligibleIds = activityIds.filter((id) => !repairBlockedIds.has(id))
+    if (!eligibleIds.length) {
+      return notify('Las actividades seleccionadas requieren reparación en el editor antes de ir a una sala.')
+    }
+    const idSet = new Set(eligibleIds)
     setActivities((current) => current.map((act) => idSet.has(act.id) && act.status === 'pending' ? { ...act, status: 'published' as const } : act))
     if (supabase && authProfile) {
       const ownerId = authProfile.id
-      const cloudIds = activityIds.filter(isCloudId)
+      const cloudIds = eligibleIds.filter(isCloudId)
       if (cloudIds.length > 0) {
         void supabase.from('activities').update({ status: 'published' }).in('id', cloudIds).eq('owner_id', ownerId).then(({ error }) => {
           if (error) {
@@ -2449,9 +2504,9 @@ function App() {
         })
       }
     }
-    setPreselectedRoomActivityIds(activityIds)
+    setPreselectedRoomActivityIds(eligibleIds)
     show('rooms')
-    notify(`Se preparó la sala con ${activityIds.length} actividad${activityIds.length === 1 ? '' : 'es'}. Configura los ajustes de la evaluación.`)
+    notify(`Se preparó la sala con ${eligibleIds.length} actividad${eligibleIds.length === 1 ? '' : 'es'}. Configura los ajustes de la evaluación.`)
   }
 
   const persistCloudRoom = async (
@@ -6143,6 +6198,9 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
   const [driveStatus, setDriveStatus] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [processingLabel, setProcessingLabel] = useState('Analizando documentos...')
+  const [progressPercent, setProgressPercent] = useState(0)
+  const [progressPhase, setProgressPhase] = useState<'local' | 'analyze' | 'validate'>('local')
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [docError, setDocError] = useState('')
   const [pendingGuard, setPendingGuard] = useState<PendingDocumentGuardAction | null>(null)
   const docInputRef = useRef<HTMLInputElement | null>(null)
@@ -6327,9 +6385,39 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
     }
   }
 
+  useEffect(() => {
+    if (!isProcessing) return
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((sec) => {
+        const nextSec = sec + 1
+        if (progressPhase === 'analyze') {
+          setProgressPercent((prev) => {
+            if (prev >= 88) return prev
+            const step = prev < 60 ? 3.2 : prev < 78 ? 1.5 : 0.6
+            return Math.min(88, Number((prev + step).toFixed(1)))
+          })
+          if (nextSec < 8) {
+            setProcessingLabel('Extrayendo conceptos, definiciones y casos clave...')
+          } else if (nextSec < 20) {
+            setProcessingLabel('Generando actividades en los 13 formatos evaluativos...')
+          } else if (nextSec < 35) {
+            setProcessingLabel('Verificando respuestas, pistas y estructura pedagógica...')
+          } else {
+            setProcessingLabel('Finalizando análisis en el servidor pedagógico...')
+          }
+        }
+        return nextSec
+      })
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [isProcessing, progressPhase])
+
   const processDocuments = async () => {
     if (!selectedFiles.length || !isReady || isProcessing) return
     setIsProcessing(true)
+    setProgressPhase('local')
+    setProgressPercent(12)
+    setElapsedSeconds(0)
     setProcessingLabel('Leyendo documentos en tu dispositivo...')
     setDocError('')
     setPendingGuard(null)
@@ -6337,7 +6425,12 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
 
     try {
       // 1. Conversión 100% en el navegador (PC, tablet y celular): el archivo pesado nunca sale del dispositivo
-      const converted = await convertDocumentsInBrowser(selectedFiles, (msg) => setProcessingLabel(msg))
+      let localTicks = 0
+      const converted = await convertDocumentsInBrowser(selectedFiles, (msg) => {
+        localTicks += 1
+        setProcessingLabel(msg)
+        setProgressPercent((prev) => Math.max(prev, Math.min(34, 12 + localTicks * 6)))
+      })
       const filenames = selectedFiles.map((file) => file.name)
 
       let rawJson = ''
@@ -6345,7 +6438,9 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
       // 2. Si Supabase está configurado con la Edge Function `teacher-document-analyze`,
       // enviamos únicamente el texto limpio extraído (~10-15 KB) para generar el banco completo con IA
       if (isSupabaseConfigured && supabase) {
-        setProcessingLabel('Preparando propuestas pedagógicas...')
+        setProgressPhase('analyze')
+        setProgressPercent((prev) => Math.max(prev, 38))
+        setProcessingLabel('Extrayendo conceptos, definiciones y casos clave...')
         try {
           const { data, error } = await supabase.functions.invoke('teacher-document-analyze', {
             body: {
@@ -6364,12 +6459,16 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
       }
 
       // 3. Validar respuesta IA y aplicar respaldo estructurado transparente si el esquema no cumple
+      setProgressPhase('validate')
+      setProgressPercent(93)
+      setProcessingLabel('Validando actividades y formatos compatibles...')
       let parsed = rawJson ? parseContentImport(rawJson) : null
       if (!parsed || !parsed.ok) {
         const localDoc = buildLocalEvalueduV1FromMarkdown(converted.combinedMarkdown, filenames)
         parsed = parseContentImport(JSON.stringify(localDoc))
       }
 
+      setProgressPercent(100)
       setResult(parsed)
     } catch (err) {
       const message = err instanceof Error && err.message
@@ -6378,6 +6477,9 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
       setDocError(message)
     } finally {
       setIsProcessing(false)
+      setProgressPercent(0)
+      setElapsedSeconds(0)
+      setProgressPhase('local')
       setProcessingLabel('Analizando documentos...')
     }
   }
@@ -6545,6 +6647,42 @@ function JsonImportModal({ onCancel, onImport }: { onCancel: () => void; onImpor
                     </small>
                   </div>
                 </label>
+              )}
+
+              {isProcessing && (
+                <div className="doc-progress-card" role="status" aria-live="polite">
+                  <div className="doc-progress-head">
+                    <b>{processingLabel}</b>
+                    <span>
+                      {Math.round(progressPercent)}% · {elapsedSeconds} s
+                    </span>
+                  </div>
+                  <div
+                    className="doc-progress-track"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progressPercent)}
+                    aria-label="Progreso de análisis e importación"
+                  >
+                    <span className="doc-progress-fill" style={{ width: `${progressPercent}%` }} />
+                  </div>
+                  <div className="doc-progress-steps">
+                    <span className={progressPhase === 'local' ? 'active' : 'done'}>1. Lectura local</span>
+                    <span
+                      className={
+                        progressPhase === 'analyze'
+                          ? 'active'
+                          : progressPhase === 'validate'
+                            ? 'done'
+                            : ''
+                      }
+                    >
+                      2. Análisis pedagógico
+                    </span>
+                    <span className={progressPhase === 'validate' ? 'active' : ''}>3. Validación</span>
+                  </div>
+                </div>
               )}
             </section>
           )}
@@ -9882,6 +10020,29 @@ function ProposalsView({
 }) {
   const [selectedTypeModal, setSelectedTypeModal] = useState<ActivityType | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>(() => activities.filter((a) => !a.needsRepair).map((a) => a.id))
+  const prevActivityIdsRef = useRef<string[]>(activities.map((a) => a.id))
+
+  useEffect(() => {
+    const prevIds = prevActivityIdsRef.current
+    const prevSet = new Set(prevIds)
+    const nextIds = activities.map((a) => a.id)
+    const nextSet = new Set(nextIds)
+    const removed = prevIds.filter((id) => !nextSet.has(id))
+    const added = activities.filter((a) => !prevSet.has(a.id))
+    prevActivityIdsRef.current = nextIds
+
+    if (removed.length === 0 && added.length === 0) return
+
+    setSelectedIds((current) => {
+      const removedSet = new Set(removed)
+      const kept = current.filter((id) => nextSet.has(id))
+      const hadSelectedRemoved = current.some((id) => removedSet.has(id))
+      const autoAdd = added
+        .filter((a) => !a.needsRepair && (hadSelectedRemoved || prevIds.length === 0 || removed.length === 0))
+        .map((a) => a.id)
+      return Array.from(new Set([...kept, ...autoAdd]))
+    })
+  }, [activities])
 
   const typesWithActivities = (Object.keys(types) as ActivityType[]).filter(
     (type) => activities.some((act) => act.type === type)
@@ -11928,7 +12089,7 @@ function RoomBuilder({
           <div>
             <p className="eyebrow">CONFIGURACIÓN DE EVALUACIÓN</p>
             <h2>Prepara tu sala</h2>
-            <p className="modal-subtitle">Combina libremente de 1 a 6 formatos sin límites artificiales.</p>
+            <p className="modal-subtitle">Combina libremente los formatos que necesites desde tu banco publicado.</p>
           </div>
           <button type="button" className="icon-button" onClick={onCancel} aria-label="Cerrar">
             ×

@@ -561,13 +561,26 @@ Espero que esta evaluación sea de gran provecho en tus clases.
       }
     })
 
-    it('contiene las directivas universitarias, de variantes y los 6 contratos', () => {
+    it('contiene las directivas universitarias, de variantes y los 13 contratos válidos en el JSON de ejemplo', () => {
       expect(OFFICIAL_IMPORT_PROMPT).toContain('especialista en evaluación y pedagogía universitaria')
       expect(OFFICIAL_IMPORT_PROMPT).toContain('BANCO DE VARIANTES (OBJETIVO PRIORITARIO: 2 A 4 POR TIPO)')
       expect(OFFICIAL_IMPORT_PROMPT).toContain('CONFINAMIENTO DOCUMENTAL Y CERO INVENCIÓN')
       expect(OFFICIAL_IMPORT_PROMPT).toContain('"schema": "edueval.content"')
       expect(OFFICIAL_IMPORT_PROMPT).toContain('"version": 2')
       expect(OFFICIAL_IMPORT_PROMPT).not.toContain('"difficulty"')
+
+      const jsonStart = OFFICIAL_IMPORT_PROMPT.indexOf('{\n  "schema"')
+      const jsonEnd = OFFICIAL_IMPORT_PROMPT.lastIndexOf('}')
+      expect(jsonStart).toBeGreaterThan(-1)
+      expect(jsonEnd).toBeGreaterThan(jsonStart)
+      const exampleDoc = JSON.parse(OFFICIAL_IMPORT_PROMPT.slice(jsonStart, jsonEnd + 1)) as Record<string, unknown>
+      const parsed = validateContentDocument(exampleDoc)
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok && parsed.version === 2) {
+        expect(parsed.activitiesNeedingRepair).toHaveLength(0)
+        const typesCovered = new Set(parsed.validActivities.map((a) => a.type))
+        expect(typesCovered.size).toBe(13)
+      }
     })
   })
 })

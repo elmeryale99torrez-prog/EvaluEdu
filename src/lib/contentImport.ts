@@ -1674,15 +1674,16 @@ export function detectContentCompatibility(content: ImportedContent): ContentCom
 // PROMPT OFICIAL V1.3 (PROBADO EN AULA)
 // ==========================================
 
-export const OFFICIAL_IMPORT_PROMPT = `Actúa como un especialista en evaluación y pedagogía universitaria. Tu tarea es analizar el material académico adjunto (documento, informe o diapositivas PPTX) y transformarlo en un BANCO DE ACTIVIDADES EVALUABLES estructuradas en formato JSON estricto para la plataforma EvaluEdu.
+export const OFFICIAL_IMPORT_PROMPT = `Actúa como un especialista en evaluación y pedagogía universitaria y escolar. Tu tarea es analizar el material académico adjunto (documento, informe o diapositivas PPTX) y transformarlo en un BANCO DE ACTIVIDADES EVALUABLES estructuradas en formato JSON estricto para la plataforma EvaluEdu.
 
 REGLAS CRÍTICAS DE CALIDAD, VARIEDAD Y CONTENIDO:
 1. CONFINAMIENTO DOCUMENTAL Y CERO INVENCIÓN: Basa todas las actividades única y exclusivamente en los conceptos, hechos, procedimientos, normativas y casos explícitamente explicados en el cuerpo del material. No inventes datos ni consultes enlaces web o referencias bibliográficas citadas.
-2. BANCO DE VARIANTES (OBJETIVO PRIORITARIO: 2 A 4 POR TIPO): No te limites a 1 sola actividad por formato. Explota los distintos conceptos y temas del material para generar un banco variado con MÚLTIPLES ACTIVIDADES de cada tipo compatible (idealmente entre 2 y 4 variantes por tipo). Por ejemplo: 3 o 4 afirmaciones distintas de Falso/Verdadero sobre varios temas, 3 o 4 preguntas de Selección Única, etc. En total, tu banco debería contener entre 8 y 16 actividades si el material lo permite.
+2. BANCO DE VARIANTES (OBJETIVO PRIORITARIO: 2 A 4 POR TIPO): No te limites a 1 sola actividad por formato ni te quedes en los primeros tipos. Explota los distintos conceptos del material para cubrir los 13 formatos compatibles (incluyendo multiSelect, fillBlanks, spotError y markWords) y generar MÚLTIPLES ACTIVIDADES de los tipos principales (2 a 4 variantes de trueFalse y singleChoice, más al menos 1 variante de cada formato compatible). En total, tu banco debería contener entre 12 y 24 actividades si el material lo permite.
 3. FLEXIBILIDAD EN MATERIALES BREVES (DIAPOSITIVAS): Si el material es sintético o en diapositivas y un formato solo da para 1 o 2 variantes sólidas, genera solo esas. Si NO hay contenido suficiente para sostener un formato con rigor (por ejemplo, si no hay secuencias para Ordenamiento o situaciones para Escenarios), OMITE por completo ese formato. Jamás fuerces una actividad sin respaldo claro en el texto.
 4. PISTA PEDAGÓGICA (hint): Debe ser una orientación conceptual breve y reflexiva para el estudiante que NO revele directa ni indirectamente la respuesta ni cuántas opciones son correctas.
 5. PROHIBICIÓN EN SELECCIÓN: Prohibido usar opciones como "Todas las anteriores", "Ninguna de las anteriores" o similares. Los distractores deben ser opciones plausibles extraídas del tema.
 6. FORMATO DE SALIDA: Devuelve ÚNICAMENTE el bloque JSON válido, sin textos introductorios, saludos ni explicaciones fuera del JSON.
+7. ORTOGRAFÍA EN ESPAÑOL: Conserva estrictamente todas las tildes (á, é, í, ó, ú), diéresis (ü) y eñes (ñ) en títulos, asignaturas, consignas, opciones y pistas.
 
 ESPECIFICACIÓN DE LOS FORMATOS:
 - trueFalse: Enunciado verificable ("statement"), clave ("correct": true/false) y pista ("hint").
@@ -1690,7 +1691,7 @@ ESPECIFICACIÓN DE LOS FORMATOS:
 - multiSelect: Pregunta ("prompt"), 4 a 6 "options" con id, label y correct (al menos 2 true y al menos 1 false) y pista ("hint").
 - fillBlanks: Instrucción ("prompt"), párrafo con marcadores {{1}}, {{2}} ("textWithBlanks"), lista ordenada de espacios ("blanks": [{ "id": "b-1", "answer": "..." }]), 2 a 4 palabras distractoras ("distractors": ["..."]) y pista ("hint").
 - spotError: Instrucción ("prompt"), 3 a 5 fragmentos ("segments": [{ "id": "seg-1", "text": "...", "hasError": false }]) donde exactamente 1 tiene "hasError": true, corrección privada ("correction") y pista ("hint").
-- markWords: Instrucción ("prompt"), párrafo interactivo con palabras clave entre corchetes ("text": "En el texto, la [energía solar*] y el [viento*] son fuentes renovables, mientras que el [carbón] es contaminante."), donde el asterisco marca los términos correctos y la ausencia de asterisco marca distractores, y pista ("hint").
+- markWords: Instrucción ("prompt"), párrafo interactivo con palabras clave entre corchetes ("text": "En el texto, la [energía solar*] y el [viento*] son fuentes renovables, mientras que el [carbón] es contaminante."), donde el asterisco marca los términos correctos y la ausencia de asterisco marca distractores (mínimo 3 términos entre corchetes: al menos 1 con * y al menos 1 sin *), y pista ("hint").
 - gridCheck: Matriz comparativa ("prompt"), 2 a 4 filas ("rows": [{ "id": "r1", "label": "..." }]), 2 a 4 columnas de criterios ("columns": [{ "id": "c1", "label": "..." }]), lista de celdas correctas ("expectedCells": ["r1:c1", "r2:c2"]) y pista ("hint").
 - vennDiagram: Comparación de conjuntos ("prompt"), nombre del conjunto A ("setA"), nombre del conjunto B ("setB"), etiqueta opcional de intersección ("intersectionLabel": "Ambos / Compartido"), 3 a 8 elementos a clasificar ("items": [{ "id": "v1", "label": "...", "zone": "left" | "both" | "right" }]) donde al menos 1 tiene zone: "both", y pista ("hint").
 - shortAnswer: Pregunta directa de evocación ("prompt"), lista de 1 a 6 respuestas o sinónimos válidos ("acceptedAnswers": ["término 1", "término 2"]), tolerancia a mayúsculas ("caseSensitive": false), tolerancia a tildes ("ignoreAccents": true), texto de ayuda ("placeholder") y pista formativa ("hint").
@@ -1699,7 +1700,7 @@ ESPECIFICACIÓN DE LOS FORMATOS:
 - ordering: Instrucción ("prompt"), 3 a 6 "steps" ordenados en secuencia exacta según el material y pista ("hint").
 - scenario: Situación contextualizada ("situation"), pista ("hint") y una etapa ("stages") con pregunta y 2 a 4 opciones de decisión ("options") con id, text, consequence, feedback y recommended (una true).
 
-ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el banco):
+ESTRUCTURA DEL JSON A DEVOLVER (Incluye los 13 formatos compatibles y repite los principales para formar el banco):
 {
   "schema": "edueval.content",
   "version": 2,
@@ -1707,7 +1708,7 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
     "title": "Título del tema",
     "subject": "Nombre de la asignatura",
     "objective": "Objetivo pedagógico de la evaluación",
-    "competency": "Competencia universitaria evaluada",
+    "competency": "Competencia educativa evaluada",
     "summary": "Resumen conceptual de 1 o 2 párrafos"
   },
   "activities": [
@@ -1749,6 +1750,49 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
     },
     {
       "id": "act-5",
+      "type": "multiSelect",
+      "prompt": "Selecciona todas las afirmaciones correctas sobre...",
+      "options": [
+        { "id": "ms-1", "label": "Opción correcta 1", "correct": true },
+        { "id": "ms-2", "label": "Opción correcta 2", "correct": true },
+        { "id": "ms-3", "label": "Distractor plausible 1", "correct": false },
+        { "id": "ms-4", "label": "Distractor plausible 2", "correct": false }
+      ],
+      "hint": "..."
+    },
+    {
+      "id": "act-6",
+      "type": "fillBlanks",
+      "prompt": "Completa los espacios del texto con los términos correctos:",
+      "textWithBlanks": "El proceso de {{1}} permite transformar {{2}} según la regla estudiada.",
+      "blanks": [
+        { "id": "b-1", "answer": "término 1" },
+        { "id": "b-2", "answer": "término 2" }
+      ],
+      "distractors": ["distractor A", "distractor B"],
+      "hint": "..."
+    },
+    {
+      "id": "act-7",
+      "type": "spotError",
+      "prompt": "Identifica el fragmento que contiene un error conceptual:",
+      "segments": [
+        { "id": "seg-1", "text": "Primer enunciado correcto según el material.", "hasError": false },
+        { "id": "seg-2", "text": "Segundo enunciado con una contradicción o error factual.", "hasError": true },
+        { "id": "seg-3", "text": "Tercer enunciado correcto según el material.", "hasError": false }
+      ],
+      "correction": "Explicación breve de por qué el segundo fragmento es incorrecto.",
+      "hint": "..."
+    },
+    {
+      "id": "act-8",
+      "type": "markWords",
+      "prompt": "Marca únicamente los conceptos clave que pertenecen al fenómeno analizado:",
+      "text": "Durante el proceso destacan [concepto clave 1*] y [concepto clave 2*], a diferencia de [término distractor].",
+      "hint": "..."
+    },
+    {
+      "id": "act-9",
       "type": "matching",
       "prompt": "Relaciona los conceptos...",
       "pairs": [
@@ -1758,18 +1802,19 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
       "hint": "..."
     },
     {
-      "id": "act-6",
+      "id": "act-10",
       "type": "sorting",
       "prompt": "Clasifica según el criterio...",
       "categories": ["Cat A", "Cat B"],
       "items": [
         { "id": "it-1", "label": "...", "category": "Cat A" },
-        { "id": "it-2", "label": "...", "category": "Cat B" }
+        { "id": "it-2", "label": "...", "category": "Cat B" },
+        { "id": "it-3", "label": "...", "category": "Cat A" }
       ],
       "hint": "..."
     },
     {
-      "id": "act-7",
+      "id": "act-11",
       "type": "gridCheck",
       "prompt": "Compara las características en la matriz...",
       "rows": [
@@ -1784,7 +1829,7 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
       "hint": "..."
     },
     {
-      "id": "act-venn",
+      "id": "act-12",
       "type": "vennDiagram",
       "prompt": "Ubica cada característica en el diagrama de Venn:",
       "setA": "Concepto A",
@@ -1798,7 +1843,7 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
       "hint": "..."
     },
     {
-      "id": "act-short",
+      "id": "act-13",
       "type": "shortAnswer",
       "prompt": "¿Cuál es el término exacto para...?",
       "acceptedAnswers": ["Respuesta principal", "Sinónimo aceptado"],
@@ -1808,14 +1853,14 @@ ESTRUCTURA DEL JSON A DEVOLVER (Observa que los tipos se repiten para formar el 
       "hint": "..."
     },
     {
-      "id": "act-8",
+      "id": "act-14",
       "type": "ordering",
       "prompt": "Ordena la secuencia...",
       "steps": ["Paso 1", "Paso 2", "Paso 3"],
       "hint": "..."
     },
     {
-      "id": "act-8",
+      "id": "act-15",
       "type": "scenario",
       "situation": "Caso práctico...",
       "stages": [

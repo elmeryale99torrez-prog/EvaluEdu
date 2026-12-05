@@ -7109,6 +7109,79 @@ body.body-modal-locked {
   border-color: var(--danger);
 }
 
+.doc-progress-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--paper-subtle);
+  border: 1px solid var(--line);
+}
+
+.doc-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.doc-progress-head b {
+  color: var(--ink-heading);
+  font-weight: 600;
+}
+
+.doc-progress-head span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.doc-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.doc-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.35s ease;
+}
+
+.doc-progress-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doc-progress-steps span {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.doc-progress-steps span.active {
+  border-color: var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+
+.doc-progress-steps span.done {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+
 /* Google Drive Picker siempre por encima de los modales de EvaluEdu */
 .modal-backdrop.drive-picker-open {
   z-index: 10 !important;

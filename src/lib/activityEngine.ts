@@ -41,6 +41,8 @@ export type ActivityDetails = {
   ordering?: { steps: string[]; context?: string; hint?: string; explanation?: string }
   // hint y explanation pertenecen al contrato v1.2 (src/lib/activities/scenario.ts); son opcionales para actividades heredadas.
   scenario?: { situation: string; stages: ScenarioStage[]; hint?: string; explanation?: string }
+  // Metadatos internos de importación para conservar el estado de reparación en la nube sin alterar el esquema SQL.
+  _importRepair?: { needsRepair: boolean; repairReason?: string; rawImport?: Record<string, unknown> }
 }
 
 export type Activity = {

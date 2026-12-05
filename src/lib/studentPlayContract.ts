@@ -348,6 +348,18 @@ export function cloudActivityRowToStudentActivity(row: Record<string, unknown>):
       ? rawAnswer
       : ''
 
+  const detailsObj =
+    row.details && typeof row.details === 'object' && !Array.isArray(row.details)
+      ? (row.details as ActivityDetails)
+      : undefined
+  const importRepairMeta =
+    detailsObj?._importRepair &&
+    typeof detailsObj._importRepair === 'object' &&
+    !Array.isArray(detailsObj._importRepair) &&
+    detailsObj._importRepair.needsRepair === true
+      ? detailsObj._importRepair
+      : undefined
+
   return {
     id: String(row.id ?? ''),
     templateId: typeof row.template_id === 'string' ? row.template_id : undefined,
@@ -359,12 +371,22 @@ export function cloudActivityRowToStudentActivity(row: Record<string, unknown>):
     options: rawOptions,
     answer,
     feedback: typeof row.feedback === 'string' ? row.feedback : '',
-    details:
-      row.details && typeof row.details === 'object' && !Array.isArray(row.details)
-        ? (row.details as ActivityDetails)
-        : undefined,
+    details: detailsObj,
     status: (row.status as Activity['status']) ?? 'published',
     ...(typeof row.updated_at === 'string' && row.updated_at ? { updatedAt: row.updated_at } : {}),
+    ...(importRepairMeta
+      ? {
+          needsRepair: true,
+          ...(typeof importRepairMeta.repairReason === 'string' && importRepairMeta.repairReason
+            ? { repairReason: importRepairMeta.repairReason }
+            : {}),
+          ...(importRepairMeta.rawImport &&
+          typeof importRepairMeta.rawImport === 'object' &&
+          !Array.isArray(importRepairMeta.rawImport)
+            ? { rawImport: importRepairMeta.rawImport }
+            : {}),
+        }
+      : {}),
   }
 }
 

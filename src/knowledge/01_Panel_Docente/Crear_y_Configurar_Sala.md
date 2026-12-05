@@ -17,7 +17,7 @@ sinonimos:
   - "limite de estudiantes"
 sintomas:
   - "Prepara tu sala"
-  - "Combina libremente de 1 a 6 formatos"
+  - "Combina libremente los formatos que necesites"
   - "No hay actividades publicadas"
   - "Ajustes del examen"
 preguntas_ejemplo:
@@ -34,7 +34,7 @@ acciones:
 # Crear y Configurar una Sala de Evaluación
 
 ## Respuesta rápida
-En **Salas** puedes crear una evaluación desde **`＋ Nueva sala`** (eligiendo primero tu plantilla) o directo desde **`⚙ Ajustes del examen`**. Puedes combinar libremente **de 1 a 6 formatos** distintos y definir cupo, puntaje, tiempo opcional, mezcla y navegación.
+En **Salas** puedes crear una evaluación desde **`＋ Nueva sala`** (eligiendo primero tu plantilla) o directo desde **`⚙ Ajustes del examen`**. Puedes combinar libremente **todos los formatos que necesites** de tu banco publicado (hasta los 13 disponibles) y definir cupo, puntaje, tiempo opcional, mezcla y navegación.
 
 ## Paso a paso
 1. Ve a **Salas** y elige una opción:

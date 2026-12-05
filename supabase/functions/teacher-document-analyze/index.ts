@@ -87,15 +87,16 @@ async function callGemini(
   attempts: ProviderAttemptLog[],
 ): Promise<{ rawJson: string; provider: string } | null> {
   const preferred = sanitizeSecret(Deno.env.get('EVALUEDU_GEMINI_MODEL'))
+  // Priorizamos modelos Flash actuales y rápidos (sin modelos 2.x deprecados que queman timeout antes del failover)
   const candidates = Array.from(
     new Set(
       [
         preferred,
-        'gemini-2.5-flash',
-        'gemini-2.0-flash',
-        'gemini-flash-latest',
+        'gemini-3.5-flash-lite',
+        'gemini-3.6-flash',
         'gemini-3.8-flash',
         'gemini-flash-lite-latest',
+        'gemini-flash-latest',
       ].filter(Boolean),
     ),
   )
@@ -103,17 +104,30 @@ async function callGemini(
   for (const model of candidates) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+      const isModernGemini =
+        model.startsWith('gemini-3.') ||
+        model.startsWith('gemini-4') ||
+        model.includes('flash-lite-latest') ||
+        model.includes('flash-latest')
+
+      const generationConfig: Record<string, unknown> = {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 16384,
+      }
+      if (!isModernGemini) {
+        generationConfig.temperature = 0.2
+      }
+      if (model.startsWith('gemini-3.6') || model.startsWith('gemini-3.8')) {
+        generationConfig.thinkingConfig = { thinkingLevel: 'low' }
+      }
+
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(18_000),
         body: JSON.stringify({
           contents: [{ parts: [{ text: userMessage }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
-            maxOutputTokens: 8192,
-          },
+          generationConfig,
         }),
       })
 
@@ -129,8 +143,15 @@ async function callGemini(
       }
 
       const data = await resp.json()
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text
-      const cleanJson = typeof rawText === 'string' ? extractCleanJsonObject(rawText) : null
+      const parts = Array.isArray(data?.candidates?.[0]?.content?.parts)
+        ? (data.candidates[0].content.parts as Array<{ text?: string; thought?: boolean }>)
+        : []
+      const rawText = parts
+        .filter((part) => !part.thought && typeof part.text === 'string')
+        .map((part) => part.text ?? '')
+        .join('')
+        .trim()
+      const cleanJson = rawText ? extractCleanJsonObject(rawText) : null
       if (cleanJson) {
         return { rawJson: cleanJson, provider: `Google Gemini (${model})` }
       }
@@ -157,8 +178,8 @@ async function callNvidiaNim(
     ...(preferred ? [{ model: preferred, useJsonFormat: true }] : []),
     { model: 'mistralai/mistral-large-4-1t-a52b', useJsonFormat: true },
     { model: 'nvidia/nemotron-3.5-lightning-30b-a3b', disableThinking: true, useJsonFormat: true },
-    { model: 'google/gemma-3-12b-it', useJsonFormat: false },
     { model: 'z-ai/glm-5.3-flash', disableThinking: true, useJsonFormat: true },
+    { model: 'google/gemma-3-12b-it', useJsonFormat: false },
   ]
 
   const seen = new Set<string>()
@@ -173,12 +194,12 @@ async function callNvidiaNim(
           {
             role: 'system',
             content:
-              'Eres un especialista en evaluación universitaria para la plataforma EvaluEdu. Responde EXCLUSIVAMENTE con el objeto JSON válido y completo solicitado por el usuario, sin texto introductorio, sin explicaciones y sin etiquetas markdown.',
+              'Eres un especialista en evaluación educativa para la plataforma EvaluEdu. Responde EXCLUSIVAMENTE con el objeto JSON válido y completo solicitado por el usuario, sin texto introductorio, sin explicaciones y sin etiquetas markdown. Conserva estrictamente todas las tildes (á, é, í, ó, ú), diéresis (ü) y eñes (ñ) del español.',
           },
           { role: 'user', content: userMessage },
         ],
         temperature: 0.2,
-        max_tokens: 8192,
+        max_tokens: 16384,
       }
 
       if (cfg.useJsonFormat) {
@@ -194,7 +215,7 @@ async function callNvidiaNim(
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
-        signal: AbortSignal.timeout(40_000),
+        signal: AbortSignal.timeout(24_000),
         body: JSON.stringify(reqBody),
       })
 
