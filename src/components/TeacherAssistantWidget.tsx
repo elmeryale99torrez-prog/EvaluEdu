@@ -11,6 +11,8 @@ import {
   planAssistantQuery,
   recordUnresolvedCase,
   shouldRefreshConversation,
+  splitMarkdownSummaryAndDetail,
+  balanceMarkdownPrefix,
   trimHistoryForAI,
   type AssistantRuntimeContext,
   type CapturedScreenshot,
@@ -254,6 +256,56 @@ function MarkdownBlocks({ markdown }: { markdown: string }) {
   return <div className="ta-md-body">{nodes}</div>
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function TypewriterMarkdown({
+  markdown,
+  onDone,
+}: {
+  markdown: string
+  onDone?: () => void
+}) {
+  const [visibleLen, setVisibleLen] = useState(() => (prefersReducedMotion() ? markdown.length : 0))
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+
+  useEffect(() => {
+    if (prefersReducedMotion() || markdown.length === 0) {
+      setVisibleLen(markdown.length)
+      onDoneRef.current?.()
+      return
+    }
+
+    setVisibleLen(0)
+    const charsPerTick = Math.max(2, Math.ceil(markdown.length / 44))
+    let current = 0
+
+    const timer = window.setInterval(() => {
+      current = Math.min(markdown.length, current + charsPerTick)
+      setVisibleLen(current)
+      if (current >= markdown.length) {
+        window.clearInterval(timer)
+        onDoneRef.current?.()
+      }
+    }, 18)
+
+    return () => window.clearInterval(timer)
+  }, [markdown])
+
+  const visibleMarkdown = balanceMarkdownPrefix(markdown, visibleLen)
+  const isWriting = visibleLen < markdown.length
+
+  return (
+    <div className={isWriting ? 'ta-typing-wrap' : undefined}>
+      <MarkdownBlocks markdown={visibleMarkdown} />
+      {isWriting && <span className="ta-typing-cursor" aria-hidden="true" />}
+    </div>
+  )
+}
+
 function buildThreeRelatedGuides(
   answer: LocalAnswerResult | undefined,
   context: AssistantRuntimeContext
@@ -329,6 +381,7 @@ export function TeacherAssistantWidget({
   const [isHovered, setIsHovered] = useState(false)
   const [lookVec, setLookVec] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [expandedDetailsId, setExpandedDetailsId] = useState<string | null>(null)
+  const [typingTarget, setTypingTarget] = useState<{ id: string; phase: 'summary' | 'full' } | null>(null)
   const [scrollTargetBotId, setScrollTargetBotId] = useState<string | null>(null)
 
   const dragStateRef = useRef<{
@@ -390,6 +443,7 @@ export function TeacherAssistantWidget({
     setUserTurnCount(0)
     setLastActivityAtMs(Date.now())
     setExpandedDetailsId(null)
+    setTypingTarget(null)
     setPendingScreenshot(null)
     setCaptureNotice('')
     return true
@@ -612,6 +666,7 @@ export function TeacherAssistantWidget({
     setPendingScreenshot(null)
     setCaptureNotice('')
     setExpandedDetailsId(null)
+    setTypingTarget(null)
     setScrollTargetBotId(null)
     window.setTimeout(() => inputRef.current?.focus(), 40)
   }
@@ -731,6 +786,7 @@ export function TeacherAssistantWidget({
           }
         })
       )
+      setTypingTarget({ id: params.botId, phase: 'summary' })
     } catch {
       setMessages((prev) =>
         prev.map((item) =>
@@ -746,6 +802,7 @@ export function TeacherAssistantWidget({
             : item
         )
       )
+      setTypingTarget({ id: params.botId, phase: 'summary' })
     }
   }
 
@@ -795,7 +852,8 @@ export function TeacherAssistantWidget({
     setMessages(nextMessages)
     setUserTurnCount((count) => (refreshed ? 1 : count + 1))
     setLastActivityAtMs(now)
-    setExpandedDetailsId(botId)
+    setExpandedDetailsId(null)
+    setTypingTarget(willCallCloud ? null : { id: botId, phase: 'summary' })
     setScrollTargetBotId(botId)
 
     if (answer.kind === 'fallback' && options?.originQuery && !willCallCloud) {
@@ -1101,6 +1159,18 @@ export function TeacherAssistantWidget({
             const ans = entry.answer
             const showFull = expandedDetailsId === entry.id
             const threeGuides = entry.threeGuides ?? []
+            const cloudSplit = entry.cloudAnswer ? splitMarkdownSummaryAndDetail(entry.cloudAnswer) : null
+            const summaryMarkdown = cloudSplit ? cloudSplit.summary : (ans?.summary ?? '')
+            const fullMarkdown = cloudSplit ? cloudSplit.full : (ans?.bodyMarkdown ?? '')
+            const hasMoreDetail = cloudSplit
+              ? cloudSplit.hasMore
+              : Boolean(ans && ans.bodyMarkdown.length > ans.summary.length + 30)
+            const displayedMarkdown = showFull ? fullMarkdown : summaryMarkdown
+            const activePhase: 'summary' | 'full' = showFull ? 'full' : 'summary'
+            const isTypingThisEntry =
+              typingTarget?.id === entry.id && typingTarget.phase === activePhase
+            const hideExtrasWhileWriting =
+              typingTarget?.id === entry.id && typingTarget.phase === 'summary'
 
             return (
               <article
@@ -1120,36 +1190,50 @@ export function TeacherAssistantWidget({
                           : 'Preparando una respuesta clara para ti…'}
                       </span>
                     </div>
-                  ) : entry.cloudAnswer ? (
-                    <MarkdownBlocks markdown={entry.cloudAnswer} />
-                  ) : ans ? (
+                  ) : displayedMarkdown ? (
                     <>
-                      <div className="ta-bot-card-head">
-                        <strong>{ans.title}</strong>
-                      </div>
-
-                      {showFull ? (
-                        <MarkdownBlocks markdown={ans.bodyMarkdown} />
-                      ) : (
-                        <p className="ta-md-p">{renderInlineFormatted(ans.summary)}</p>
+                      {!entry.cloudAnswer && ans && (
+                        <div className="ta-bot-card-head">
+                          <strong>{ans.title}</strong>
+                        </div>
                       )}
 
-                      {ans.bodyMarkdown.length > ans.summary.length + 30 && (
+                      {isTypingThisEntry ? (
+                        <TypewriterMarkdown
+                          key={`${entry.id}-${activePhase}`}
+                          markdown={displayedMarkdown}
+                          onDone={() =>
+                            setTypingTarget((curr) => (curr?.id === entry.id ? null : curr))
+                          }
+                        />
+                      ) : (
+                        <MarkdownBlocks markdown={displayedMarkdown} />
+                      )}
+
+                      {!hideExtrasWhileWriting && hasMoreDetail && (
                         <button
                           type="button"
                           className="ta-toggle-detail"
-                          onClick={() => setExpandedDetailsId(showFull ? null : entry.id)}
+                          onClick={() => {
+                            if (showFull) {
+                              setExpandedDetailsId(null)
+                              setTypingTarget((curr) => (curr?.id === entry.id ? null : curr))
+                            } else {
+                              setExpandedDetailsId(entry.id)
+                              setTypingTarget({ id: entry.id, phase: 'full' })
+                            }
+                          }}
                         >
                           {showFull ? 'Ver resumen breve ▲' : 'Ver paso a paso completo ▼'}
                         </button>
                       )}
-                      {entry.cloudNotice && (
+                      {!hideExtrasWhileWriting && entry.cloudNotice && (
                         <p className="ta-capture-notice">{entry.cloudNotice}</p>
                       )}
                     </>
                   ) : null}
 
-                  {!entry.cloudLoading && ans && ans.diagnosticButtons.length > 0 && (
+                  {!entry.cloudLoading && !hideExtrasWhileWriting && ans && ans.diagnosticButtons.length > 0 && (
                     <div className="ta-diag-list">
                       {ans.diagnosticButtons.map((btn) => (
                         <button
@@ -1164,7 +1248,7 @@ export function TeacherAssistantWidget({
                     </div>
                   )}
 
-                  {!entry.cloudLoading && ans && ans.actions.length > 0 && (
+                  {!entry.cloudLoading && !hideExtrasWhileWriting && ans && ans.actions.length > 0 && (
                     <div className="ta-actions-row">
                       {ans.actions.map((act) => (
                         <button
@@ -1180,7 +1264,7 @@ export function TeacherAssistantWidget({
                   )}
 
                   {/* Sugerencia proactiva de captura (solo con internet activo) */}
-                  {!entry.cloudLoading && entry.suggestCapture && context.isOnline && (
+                  {!entry.cloudLoading && !hideExtrasWhileWriting && entry.suggestCapture && context.isOnline && (
                     <div className="ta-capture-suggest">
                       <p>
                         Si prefieres, toma una captura rápida de tu pantalla para que vea exactamente qué aparece y te guíe paso a paso.
@@ -1197,6 +1281,7 @@ export function TeacherAssistantWidget({
 
                   {/* Opción discreta de explicación ampliada si marcó "No" y hay internet */}
                   {!entry.cloudLoading &&
+                    !hideExtrasWhileWriting &&
                     entry.feedbackState === 'unresolved' &&
                     aiAdapter &&
                     context.isOnline &&
@@ -1211,7 +1296,7 @@ export function TeacherAssistantWidget({
                     )}
 
                   {/* 3 guías rápidas relacionadas */}
-                  {!entry.cloudLoading && threeGuides.length > 0 && (
+                  {!entry.cloudLoading && !hideExtrasWhileWriting && threeGuides.length > 0 && (
                     <div className="ta-related-block">
                       <small>OTRAS GUÍAS RÁPIDAS RELACIONADAS</small>
                       <div className="ta-related-chips">
@@ -1230,7 +1315,7 @@ export function TeacherAssistantWidget({
                   )}
 
                   {/* Cierre consistente: ¿Se resolvió tu duda? */}
-                  {!entry.cloudLoading && (
+                  {!entry.cloudLoading && !hideExtrasWhileWriting && (
                     <div className="ta-feedback-bar">
                       {entry.feedbackState === 'helpful' ? (
                         <span className="ta-fb-done">✓ ¡Me alegra haberte ayudado!</span>

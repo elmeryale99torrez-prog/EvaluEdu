@@ -8012,6 +8012,32 @@ body.body-modal-locked {
   padding: 4px 2px;
 }
 
+.ta-typing-wrap {
+  position: relative;
+}
+
+.ta-typing-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+  vertical-align: middle;
+  animation: taCursorBlink 0.75s steps(2, start) infinite;
+}
+
+@keyframes taCursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ta-typing-cursor {
+    animation: none;
+  }
+}
+
 .ta-composer-capture.offline {
   opacity: 0.45;
   cursor: not-allowed;

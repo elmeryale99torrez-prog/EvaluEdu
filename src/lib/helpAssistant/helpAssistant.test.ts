@@ -18,6 +18,8 @@ import {
   queryLocalAssistant,
   sanitizeUnresolvedText,
   shouldRefreshConversation,
+  splitMarkdownSummaryAndDetail,
+  balanceMarkdownPrefix,
   trimHistoryForAI,
   type AssistantRuntimeContext,
 } from './index'
@@ -478,5 +480,31 @@ describe('Capa 2 (cloudAdapter y contrato de seguridad de teacher-help-assistant
     )
     expect(offlinePlan.localAnswer.kind).toBe('note')
     expect(offlinePlan.shouldUseCloud).toBe(false)
+  })
+
+  it('separa resumen breve y paso a paso completo en respuestas Markdown y balancea prefijos al escribir', () => {
+    const fullCloud = [
+      'Para abrir la sala debes pasarla de **Borrador** a **Abierta** desde la pestaña Salas.',
+      '',
+      '1. Entra a **Salas** y elige tu evaluación.',
+      '2. Pulsa **Abrir sala** para activar el código.',
+      '3. Cuando entren tus estudiantes, presiona **Iniciar**.',
+    ].join('\n')
+
+    const split = splitMarkdownSummaryAndDetail(fullCloud)
+    expect(split.hasMore).toBe(true)
+    expect(split.summary).toBe(
+      'Para abrir la sala debes pasarla de **Borrador** a **Abierta** desde la pestaña Salas.'
+    )
+    expect(split.full).toBe(fullCloud)
+
+    const shortCloud = 'Tu sala ya está lista para compartir el código con tus estudiantes.'
+    expect(splitMarkdownSummaryAndDetail(shortCloud).hasMore).toBe(false)
+
+    // No deja marcadores ** o ` abiertos a mitad del efecto de escritura
+    const partial = balanceMarkdownPrefix('Usa **Salas** y `Abrir`', 7)
+    expect(partial).toBe('Usa **S**')
+    const partialCode = balanceMarkdownPrefix('Pulsa `Abrir sala`', 10)
+    expect(partialCode).toBe('Pulsa `Abr`')
   })
 })

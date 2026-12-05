@@ -541,6 +541,106 @@ export function planAssistantQuery(
   }
 }
 
+export interface MarkdownSummarySplit {
+  summary: string
+  full: string
+  hasMore: boolean
+}
+
+/**
+ * Separa una respuesta Markdown (de Capa 1 o Capa 2) en un resumen breve inicial
+ * y su contenido completo para evitar sobrecargar al docente salvo que decida
+ * abrir el paso a paso completo.
+ */
+export function splitMarkdownSummaryAndDetail(markdown: string): MarkdownSummarySplit {
+  const clean = markdown.trim()
+  if (!clean) {
+    return { summary: '', full: '', hasMore: false }
+  }
+
+  const blocks = clean
+    .split(/\r?\n\s*\r?\n/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+
+  if (blocks.length > 1) {
+    const firstContentBlock = blocks.find((b) => !/^#{1,4}\s+/.test(b)) ?? blocks[0]
+    const firstLines = firstContentBlock.split(/\r?\n/)
+    const isListBlock = firstLines.every((l) => /^(\d+\.|[-*•])\s+/.test(l.trim()))
+    if (!isListBlock && firstContentBlock.length <= 360 && clean.length > firstContentBlock.length + 24) {
+      return {
+        summary: firstContentBlock,
+        full: clean,
+        hasMore: true,
+      }
+    }
+  }
+
+  const listStartIdx = clean.search(/\r?\n(?:\d+\.|[-*•]|#{2,3})\s+/)
+  if (listStartIdx > 25) {
+    const lead = clean.slice(0, listStartIdx).trim()
+    if (lead.length <= 360 && clean.length > lead.length + 24) {
+      return {
+        summary: lead,
+        full: clean,
+        hasMore: true,
+      }
+    }
+  }
+
+  if (clean.length > 300) {
+    const sentenceMatch = clean.match(/^[\s\S]{80,260}?[.!?](?=\s|$)/)
+    if (sentenceMatch && clean.length > sentenceMatch[0].length + 40) {
+      return {
+        summary: sentenceMatch[0].trim(),
+        full: clean,
+        hasMore: true,
+      }
+    }
+  }
+
+  return {
+    summary: clean,
+    full: clean,
+    hasMore: false,
+  }
+}
+
+/**
+ * Cierra temporalmente delimitadores Markdown en línea (`**`, `*`, `` ` ``)
+ * durante la escritura progresiva para que no parpadeen símbolos crudos.
+ */
+export function balanceMarkdownPrefix(fullText: string, visibleLength: number): string {
+  if (visibleLength >= fullText.length) return fullText
+  if (visibleLength <= 0) return ''
+
+  let end = visibleLength
+  // Evitar partir por la mitad un delimitador doble `**`
+  if (fullText[end - 1] === '*' && fullText[end] === '*') {
+    end -= 1
+  }
+  let prefix = fullText.slice(0, end)
+
+  // Si termina justo en un marcador recién abierto sin texto detrás, recortar ese marcador
+  prefix = prefix.replace(/(?:\*\*|`|\*)$/, (m) => {
+    const before = prefix.slice(0, prefix.length - m.length)
+    const count = (before.match(new RegExp(m.replace(/\*/g, '\\*'), 'g')) ?? []).length
+    return count % 2 === 0 ? '' : m
+  })
+
+  const boldCount = (prefix.match(/\*\*/g) ?? []).length
+  if (boldCount % 2 === 1) prefix += '**'
+
+  const withoutBold = prefix.replace(/\*\*/g, '')
+  const italicCount = (withoutBold.match(/\*/g) ?? []).length
+  if (italicCount % 2 === 1) prefix += '*'
+
+  const codeCount = (prefix.match(/`/g) ?? []).length
+  if (codeCount % 2 === 1) prefix += '`'
+
+  return prefix
+}
+
 /**
  * Elimina correos electrónicos y números telefónicos antes de almacenar
  * cualquier consulta no resuelta para la Bandeja de Entrada (`Inbox_Incidencias.md`).
