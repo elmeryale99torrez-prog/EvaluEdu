@@ -8317,6 +8317,53 @@ body.body-modal-locked {
     bottom: auto;
     max-width: none;
   }
+
+  .topbar {
+    gap: 8px;
+    padding: 0 12px !important;
+  }
+
+  .brand {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .brand strong {
+    font-size: 17px;
+    line-height: 17px;
+  }
+
+  .brand small {
+    display: none;
+  }
+
+  .return-to-panel-link {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    min-height: 34px !important;
+    max-width: 175px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .theme-toggle-btn {
+    width: 34px;
+    height: 34px;
+  }
 }
 
 .completion-voucher-buttons .primary-button,
