@@ -3735,7 +3735,7 @@ function App() {
     ? (studentQuestionIds.length ? studentQuestionIds : studentRoom.activities).map((id) => activities.find((item) => item.id === id)).filter(Boolean) as Activity[]
     : activities.filter((item) => item.status === 'published')
   const playActivity = selectedActivity ?? studentActivities[playIndex % Math.max(studentActivities.length, 1)]
-  const submitAnswer = (response: ActivityResponse) => { setStudentResponses((current) => ({ ...current, [playIndex]: response })); setStudentAnswerTimes((current) => ({ ...current, [playIndex]: Math.max(0, Math.round((Date.now() - studentQuestionStartedAt) / 1000)) })); setStudentEvents((events) => [...events, { type: 'answer_submitted', at: new Date().toISOString(), detail: studentActivities[playIndex]?.id }]); setSubmitted(true); notify('Respuesta registrada. La retroalimentación aparece sin revelar la solución.') }
+  const submitAnswer = (response: ActivityResponse) => { setStudentResponses((current) => ({ ...current, [playIndex]: response })); setStudentAnswerTimes((current) => ({ ...current, [playIndex]: Math.max(0, Math.round((Date.now() - studentQuestionStartedAt) / 1000)) })); setStudentEvents((events) => [...events, { type: 'answer_submitted', at: new Date().toISOString(), detail: studentActivities[playIndex]?.id }]); setSubmitted(true) }
   const goToStudentQuestion = (nextIndex: number) => { setPlayIndex(nextIndex); setStudentQuestionStartedAt(Date.now()); setSubmitted(Object.prototype.hasOwnProperty.call(studentResponses, nextIndex)) }
   const nextStudentQuestion = () => { if (playIndex + 1 >= studentActivities.length) finishStudentAttempt(); else goToStudentQuestion(playIndex + 1) }
   const skipStudentQuestion = () => {
@@ -3794,7 +3794,11 @@ function App() {
     <div className="layout">
       {role !== 'student' && <aside className={`sidebar${mobileNavOpen ? ' mobile-open' : ''}`}><div className="role-label"><span className="role-icon">{role === 'admin' ? <IconAdmin size={18} /> : <IconTeacher size={18} />}</span><div><b>{role === 'admin' ? (adminScope === 'superadmin' ? 'Superadministrador' : activeInstitution.name) : 'Panel docente'}</b><small title={authSession?.user.email ?? undefined}>{authSession?.user.email ?? (role === 'admin' ? (adminScope === 'superadmin' ? 'Administración general' : activeInstitution.contactName) : 'Sesión docente')}</small></div></div><nav>{role === 'admin' ? <><NavButton active={panelView === 'overview'} icon={<IconHome size={18} />} label={adminScope === 'superadmin' ? 'Instituciones' : 'Resumen'} onClick={() => show('overview')} /><NavButton active={panelView === 'adminUsers'} icon={<IconUsers size={18} />} label="Directorio docente" onClick={() => show('adminUsers')} /><NavButton active={panelView === 'adminAudit'} icon={<IconAudit size={18} />} label="Auditoría" onClick={() => show('adminAudit')} /></> : <><NavButton active={panelView === 'overview'} icon={<IconHome size={18} />} label="Inicio" onClick={() => show('overview')} /><NavButton active={panelView === 'content'} icon={<IconContent size={18} />} label="Contenido" onClick={() => show('content')} /><NavButton active={panelView === 'proposals'} icon={<IconProposals size={18} />} label="Propuestas" badge={pending.length} onClick={() => show('proposals')} /><NavButton active={panelView === 'rooms'} icon={<IconRooms size={18} />} label="Salas" onClick={() => show('rooms')} /><NavButton active={panelView === 'results'} icon={<IconResults size={18} />} label="Resultados" onClick={() => show('results')} /></>}</nav><div className="sidebar-footer"><button type="button" className="help-card" onClick={() => { setMobileNavOpen(false); setShowHelpModal(true) }}><span><IconHelp size={16} /></span><p><b>¿Necesitas ayuda?</b><br />Ver la guía rápida de EvaluEdu.</p></button>{role === 'teacher' && <button type="button" className="sidebar-feedback-button" onClick={() => { setMobileNavOpen(false); setShowFeedbackModal(true) }}><span>✎</span>Escribir sugerencia</button>}<div className="sidebar-role-switches" aria-label="Cambio de panel">{canAccessPanel(authProfile, role === 'admin' ? 'teacher' : 'admin') && <a href={panelUrl(role === 'admin' ? 'teacher' : 'admin')} className="sidebar-account-button role-switch-link" onClick={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); setMobileNavOpen(false); changeRole(role === 'admin' ? 'teacher' : 'admin') } }} title={`Cambiar a ${role === 'admin' ? 'Panel Docente' : 'Dirección Escolar'} (clic derecho para abrir en nueva pestaña)`}><span>{role === 'admin' ? '🎓' : '🏫'}</span>{role === 'admin' ? 'Ir a Panel Docente' : 'Ir a Dirección Escolar'}</a>}<a href={panelUrl('student')} className="sidebar-account-button role-switch-link student-mode-link" onClick={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); setMobileNavOpen(false); changeRole('student') } }} title="Probar tus salas como estudiante (clic derecho para abrir en nueva pestaña)"><span>📱</span>Probar como Estudiante</a></div>{authSession && <div className="sidebar-account-actions" aria-label="Opciones de cuenta">{!authSession.user.is_anonymous && <button type="button" className="sidebar-account-button" onClick={() => { setMobileNavOpen(false); setShowPasswordChange(true) }}><span>🔑</span>Cambiar contraseña</button>}<button type="button" className="sidebar-account-button danger" onClick={() => { setMobileNavOpen(false); void signOut() }}><span>↪</span>Cerrar sesión</button></div>}<small>EvaluEdu · v2.0</small></div></aside>}
       <main className="main-content">{role !== 'student' && <div className="panel-toolbar"><button className="mobile-nav-toggle" type="button" aria-label="Abrir navegación" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((current) => { const next = !current; if (next) setAssistantCloseSignal((n) => n + 1); return next })}>{mobileNavOpen ? '×' : '☰'} <span>Navegación</span></button></div>}{role === 'student' && panelView !== 'play' ? studentFinished ? <StudentCompletion room={studentRoom} attempt={lastStudentAttempt} activities={activities} studentResponses={studentResponses} questionOrderIds={studentQuestionIds} submissionStatus={studentSubmissionStatus} submissionError={studentSubmissionError} durableBackupOk={studentDurableBackupOk} backupError={studentBackupError} isOnline={isOnline} syncing={studentSyncing} onRetrySync={() => flushStudentSyncQueue(true)} onLeave={leaveStudentSession} /> : <StudentView room={studentRoom} roomCode={roomCode} setRoomCode={setRoomCode} studentName={studentName} setStudentName={setStudentName} onStart={joinRoom} onRefresh={() => void refreshStudentRoom(true)} onLeave={leaveStudentSession} isTester={Boolean(authSession)} /> : role === 'admin' && panelView === 'overview' ? <AdminDashboard adminScope={adminScope} setAdminScope={setAdminScope} institutions={institutions} onAddInstitution={addInstitution} onUpdateQuota={handleUpdateInstitutionQuota} onDeleteInstitution={handleDeleteInstitution} activeInstitution={activeInstitution} onSelectInstitution={setActiveInstitutionId} teachers={currentTeachers} adminData={adminSnapshot} onNavigate={show} /> : role === 'admin' && panelView === 'adminUsers' ? <AdminUsersView adminScope={adminScope} setAdminScope={setAdminScope} institution={activeInstitution} teachers={currentTeachers} profile={authProfile} adminData={adminSnapshot} onRefresh={() => loadAdminSnapshot(false)} onAddTeacher={handleAddTeacher} onToggleTeacherStatus={handleToggleTeacherStatus} onHome={() => show('overview')} /> : role === 'admin' && panelView === 'adminAudit' ? <AdminAuditView adminScope={adminScope} setAdminScope={setAdminScope} institution={activeInstitution} adminData={adminSnapshot} onHome={() => show('overview')} /> : panelView === 'overview' ? <Overview activities={published} rooms={rooms} pending={pending} templates={templates} attempts={displayedAttempts} onNavigate={show} onSelect={setSelectedActivity} firstName={firstName} todayLabel={todayLabel} /> : panelView === 'content' ? <ContentView templates={templates} activities={activities} onCreateTemplate={createTemplate} onUpdateTemplate={updateTemplate} onDeleteTemplate={deleteTemplate} onCreate={createActivity} onImport={importContent} onSelect={setSelectedActivity} onCreateRoom={(activityIds) => { setPreselectedRoomActivityIds(activityIds); show('rooms') }} onNavigateToProposals={() => show('proposals')} onHome={() => show('overview')} /> : panelView === 'proposals' ? <ProposalsView activities={pending} hasDraft={hasTemplateDraft} onReview={reviewActivity} onReviewBatch={reviewBatch} onEditActivity={(act) => setEditingActivity(act)} onCreateRoomFromProposals={createRoomFromProposals} onPreviewStudent={(act) => setPreviewingStudentActivity(act)} onContinueDraft={() => show('content')} onHome={() => show('overview')} /> : panelView === 'rooms' ? <RoomsView rooms={rooms} activities={activities} templates={templates} initialActivityIds={preselectedRoomActivityIds} onClearInitialActivities={() => setPreselectedRoomActivityIds(null)} onCreate={createRoom} onTransition={transitionRoom} onDuplicate={duplicateRoom} onShare={shareRoomCode} onDelete={(room) => void deleteRoom(room)} onNavigateToContent={() => show('content')} onNavigateToProposals={() => show('proposals')} onHome={() => show('overview')} /> : panelView === 'results' ? <ResultsView attempts={displayedAttempts} rooms={resultRooms} templates={templates} activities={activities} onExport={exportCsv} onDeleteAttempt={deleteAttempt} onClearAttempts={clearAttempts} onHome={() => show('overview')} /> : studentFinished ? <StudentCompletion room={studentRoom} attempt={lastStudentAttempt} activities={activities} studentResponses={studentResponses} questionOrderIds={studentQuestionIds} submissionStatus={studentSubmissionStatus} submissionError={studentSubmissionError} durableBackupOk={studentDurableBackupOk} backupError={studentBackupError} isOnline={isOnline} syncing={studentSyncing} onRetrySync={() => flushStudentSyncQueue(true)} onLeave={leaveStudentSession} /> : <PlayView activity={playActivity} index={playIndex} totalCount={studentActivities.length || 6} allowBack={studentRoom?.allowBack ?? true} timeLimit={studentRoom?.time ?? null} startedAt={studentRoom?.startedAt} savedResponse={studentResponses[playIndex]} responsesRecorded={studentResponses} onGoToQuestion={goToStudentQuestion} submitted={submitted} onSubmit={submitAnswer} onSkip={skipStudentQuestion} onPrevious={previousStudentQuestion} onTimeExpired={() => finishStudentAttempt('timeout')} onNext={nextStudentQuestion} />}</main>
-    </div>{toast && <div className="toast" role="status">✓ {toast}</div>}
+    </div>{toast && (() => {
+      const isWarningToast = toast.startsWith('⚠️') || /\b(error|no se pudo|no pudo|no hay|no encontramos|alcanzó|ya está participando|límite|rechaz|expiró|inválid|pendiente|solo docentes|cerró|faltan|corrige)\b/i.test(toast)
+      const cleanToast = toast.replace(/^(?:✓|⚠️)\s*/, '')
+      return <div className={`toast${isWarningToast ? ' toast-warn' : ''}`} role="status">{isWarningToast ? '⚠️' : '✓'} {cleanToast}</div>
+    })()}
     {appUpdateAvailable && (
       <div className="app-update-banner" role="status" aria-live="polite">
         <span>Nueva versión de EvaluEdu disponible</span>
@@ -4044,7 +4048,77 @@ function ChangePasswordModal({ onClose, onSaved }: { onClose: () => void; onSave
 }
 
 function HelpModal({ onClose, onOpenAssistant }: { onClose: () => void; onOpenAssistant?: () => void }) {
-  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title"><article className="modal-card help-modal"><div className="modal-head"><div><p className="eyebrow">CENTRO DE AYUDA</p><h2 id="help-modal-title">Video tutorial y asistencia</h2><p className="modal-subtitle">Revisa el video paso a paso o consulta directamente con el asistente de EvaluEdu.</p></div><button type="button" className="icon-button" aria-label="Cerrar centro de ayuda" onClick={onClose}>×</button></div><div className="tutorial-player" aria-label="Espacio reservado para video tutorial"><div className="tutorial-placeholder"><span className="tutorial-play-icon" aria-hidden="true">▶</span><b>Video tutorial</b><p>Este espacio mostrará el video de uso paso a paso cuando esté grabado.</p><small>Formato recomendado: MP4 16:9 · duración breve · subtítulos opcionales.</small></div></div><div className="modal-actions">{onOpenAssistant && <button type="button" className="primary-button" onClick={onOpenAssistant}>✦ Consultar con el asistente</button>}<button type="button" className={onOpenAssistant ? 'outline-button' : 'primary-button'} onClick={onClose}>Entendido</button></div></article></div>
+  const [videoError, setVideoError] = useState(false)
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+      <article className="modal-card help-modal">
+        <div className="modal-head">
+          <div>
+            <p className="eyebrow">CENTRO DE AYUDA</p>
+            <h2 id="help-modal-title">Video tutorial y asistencia</h2>
+            <p className="modal-subtitle">Revisa el video paso a paso o consulta directamente con el asistente de EvaluEdu.</p>
+          </div>
+          <button type="button" className="icon-button" aria-label="Cerrar centro de ayuda" onClick={onClose}>×</button>
+        </div>
+
+        <div className="tutorial-player" aria-label="Reproductor del video tutorial docente">
+          {!videoError ? (
+            <video
+              className="tutorial-video"
+              controls
+              playsInline
+              preload="metadata"
+              poster="./tutorial-evaluedu-poster.jpg"
+              aria-label="Video tutorial paso a paso para docentes de EvaluEdu"
+              onError={() => setVideoError(true)}
+            >
+              <source src="./tutorial-evaluedu.mp4" type="video/mp4" />
+              <track
+                kind="captions"
+                src="./tutorial-evaluedu.vtt"
+                srcLang="es"
+                label="Español"
+                default
+              />
+            </video>
+          ) : (
+            <div className="tutorial-placeholder">
+              <span className="tutorial-play-icon" aria-hidden="true">▶</span>
+              <div>
+                <b>Video tutorial no disponible</b>
+                <p>No se pudo cargar el archivo de video en este dispositivo.</p>
+                <small>Puedes usar la guía de pasos o consultar directamente con el Asistente Docente.</small>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <ol className="tutorial-steps">
+          <li>
+            <b>Crea o importa documentos</b>
+            <span>Usa las 13 actividades oficiales o sube archivos locales (PDF, Word, PPTX) y desde Google Drive.</span>
+          </li>
+          <li>
+            <b>Abre tu sala con código</b>
+            <span>Configura tiempo, orden aleatorio y usa «Probar como alumno» antes de iniciar.</span>
+          </li>
+          <li>
+            <b>Alumnos sin registro</b>
+            <span>Ingresan solo con código y nombre; la corrección segura corre en el servidor.</span>
+          </li>
+          <li>
+            <b>Reportes CSV y acta Carta</b>
+            <span>Sigue el desempeño en vivo, descarga notas en Excel/CSV o imprime tu acta.</span>
+          </li>
+        </ol>
+
+        <div className="modal-actions">
+          {onOpenAssistant && <button type="button" className="primary-button" onClick={onOpenAssistant}>✦ Consultar con el asistente</button>}
+          <button type="button" className={onOpenAssistant ? 'outline-button' : 'primary-button'} onClick={onClose}>Entendido</button>
+        </div>
+      </article>
+    </div>
+  )
 }
 
 function FeedbackModal({ defaultEmail, defaultName, onClose, onSent }: { defaultEmail: string; defaultName: string; onClose: () => void; onSent: () => void }) {
@@ -12444,8 +12518,8 @@ function ResultsView({
                   {filteredAttempts.map((attempt) => (
                     <tr key={attempt.id} className={selectedAttempt?.id === attempt.id ? 'selected-result' : ''}>
                       <td><b>{attempt.studentName}</b><small>código: {attempt.roomCode}</small></td>
-                      <td>{attempt.answeredCount}/{attempt.totalQuestions} respondidas<br /><small>{attempt.omittedCount} omitidas</small></td>
-                      <td><b>{attempt.score}/{attempt.maxScore}</b><small>{attempt.correctCount} correctas</small></td>
+                      <td>{attempt.answeredCount}/{attempt.totalQuestions} respondidas<br /><small>{attempt.omittedCount} {attempt.omittedCount === 1 ? 'omitida' : 'omitidas'}</small></td>
+                      <td><b>{attempt.score}/{attempt.maxScore}</b><small>{attempt.correctCount} {attempt.correctCount === 1 ? 'correcta' : 'correctas'}</small></td>
                       <td><span className={`result-status ${attempt.status}`}>{attempt.status === 'timeout' ? 'Tiempo agotado' : 'Finalizada'}</span></td>
                       <td>{formatDate(attempt.finishedAt)}</td>
                       <td>
@@ -12498,7 +12572,7 @@ function ResultsView({
               <div className="detail-score-wrap">
                 <div className="detail-score">
                   <strong>{selectedAttempt.score}/{selectedAttempt.maxScore} pts</strong>
-                  <small>{selectedAttempt.correctCount} correctas · {selectedAttempt.omittedCount} omitidas</small>
+                  <small>{selectedAttempt.correctCount} {selectedAttempt.correctCount === 1 ? 'correcta' : 'correctas'} · {selectedAttempt.omittedCount} {selectedAttempt.omittedCount === 1 ? 'omitida' : 'omitidas'}</small>
                 </div>
                 {onDeleteAttempt && (
                   <button

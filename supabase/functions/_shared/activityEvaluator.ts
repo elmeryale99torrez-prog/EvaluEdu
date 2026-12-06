@@ -934,9 +934,13 @@ export function publicActivity(activity: AnyRecord, options?: { shuffle?: boolea
     }
 
     case 'shortAnswer': {
+      const customPlaceholder =
+        typeof current.shortAnswer?.placeholder === 'string' && current.shortAnswer.placeholder.trim()
+          ? current.shortAnswer.placeholder.trim()
+          : 'Escribe tu respuesta...'
       typeDetails = {
         prompt: String(activity.prompt ?? ''),
-        placeholder: 'Escribe tu respuesta...',
+        placeholder: customPlaceholder,
       };
       safeOptions = [];
       break;
@@ -947,6 +951,36 @@ export function publicActivity(activity: AnyRecord, options?: { shuffle?: boolea
       safeOptions = [];
       break;
     }
+  }
+
+  const rawTyped =
+    current && typeof current === 'object' && !Array.isArray(current) && current[type] && typeof current[type] === 'object'
+      ? (current[type] as AnyRecord)
+      : {};
+  const rawDetails =
+    activity.details && typeof activity.details === 'object' && !Array.isArray(activity.details) && activity.details[type] && typeof activity.details[type] === 'object'
+      ? (activity.details[type] as AnyRecord)
+      : {};
+  const safeHint =
+    typeof rawDetails.hint === 'string' && rawDetails.hint.trim()
+      ? rawDetails.hint.trim()
+      : typeof rawTyped.hint === 'string' && rawTyped.hint.trim()
+        ? rawTyped.hint.trim()
+        : typeof activity.feedback === 'string'
+          ? activity.feedback.trim()
+          : '';
+  const safeContext =
+    typeof rawDetails.context === 'string' && rawDetails.context.trim()
+      ? rawDetails.context.trim()
+      : typeof rawTyped.context === 'string' && rawTyped.context.trim()
+        ? rawTyped.context.trim()
+        : '';
+
+  if (safeHint) {
+    typeDetails.hint = safeHint;
+  }
+  if (safeContext) {
+    typeDetails.context = safeContext;
   }
 
   // Safe details contains STRICTLY AND ONLY the entry for the activity's own type
@@ -967,6 +1001,7 @@ export function publicActivity(activity: AnyRecord, options?: { shuffle?: boolea
     difficulty: activity.difficulty,
     prompt: safePrompt,
     options: safeOptions,
+    ...(safeHint ? { feedback: safeHint } : {}),
     details: safeDetails,
     status: activity.status,
   };
