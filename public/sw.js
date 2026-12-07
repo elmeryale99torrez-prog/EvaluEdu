@@ -1,4 +1,4 @@
-const VERSION = 'evaluedu-shell-v2.2.2-auto-update-20261127'
+const VERSION = 'evaluedu-shell-v2.2.3-tutorial-video-20261205'
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
@@ -42,7 +42,10 @@ self.addEventListener('fetch', (event) => {
     url.origin !== self.location.origin ||
     url.pathname.includes('/rest/') ||
     url.pathname.includes('/auth/') ||
-    url.pathname.includes('/functions/')
+    url.pathname.includes('/functions/') ||
+    url.pathname.endsWith('.mp4') ||
+    url.pathname.endsWith('.vtt') ||
+    request.headers.has('range')
   ) {
     return
   }
