@@ -1,4 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { buildCorsHeaders, corsJson } from '../_shared/cors.ts'
+import {
+  checkInMemoryQuota,
+  consumePersistentUserQuota,
+  type QuotaBucketRecord,
+} from '../_shared/persistentRateLimit.ts'
 
 /**
  * Edge Function: teacher-help-assistant (EvaluEdu · Capa 2 Multimodal)
@@ -58,11 +64,8 @@ const MAX_QUERY_CHARS = 500
 const MAX_GRAPH_RAG_CHARS = 4500
 const MAX_SCREENSHOT_BASE64_CHARS = 1_400_000 // ~1 MB imagen codificada
 
-// Límites por docente (en memoria de instancia)
-interface Bucket {
-  count: number
-  resetAt: number
-}
+// Límites por docente (persistentes en PostgreSQL con respaldo en memoria)
+type Bucket = QuotaBucketRecord
 const minuteBuckets = new Map<string, Bucket>()
 const dailyTextBuckets = new Map<string, Bucket>()
 const dailyVisionBuckets = new Map<string, Bucket>()
@@ -71,35 +74,13 @@ const MAX_PER_MINUTE = 10
 const MAX_TEXT_PER_DAY = 45
 const MAX_VISION_PER_DAY = 8
 
-function json(payload: unknown, status = 200, extraHeaders?: Record<string, string>) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...(extraHeaders ?? {}) },
-  })
-}
-
 function checkTeacherQuota(
   store: Map<string, Bucket>,
   key: string,
   limit: number,
   windowMs: number
 ): { allowed: boolean; retryAfter: number } {
-  const now = Date.now()
-  if (store.size > 3000) {
-    for (const [k, v] of store.entries()) {
-      if (v.resetAt <= now) store.delete(k)
-    }
-  }
-  const current = store.get(key)
-  if (!current || current.resetAt <= now) {
-    store.set(key, { count: 1, resetAt: now + windowMs })
-    return { allowed: true, retryAfter: 0 }
-  }
-  if (current.count >= limit) {
-    return { allowed: false, retryAfter: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) }
-  }
-  current.count += 1
-  return { allowed: true, retryAfter: 0 }
+  return checkInMemoryQuota(store, key, limit, windowMs)
 }
 
 function sanitizeSecret(raw: string | undefined): string {
@@ -373,7 +354,10 @@ async function callNvidiaModel(params: {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  const json = (payload: unknown, status = 200, extraHeaders?: Record<string, string>) =>
+    corsJson(payload, status, request, extraHeaders)
+
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(request) })
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405)
 
   // 1. Autenticación estricta de docente con correo real
@@ -436,9 +420,15 @@ Deno.serve(async (request) => {
     return json({ error: 'Escribe tu consulta o adjunta una captura de pantalla.' }, 400)
   }
 
-  // 3. Control de cuotas por docente
+  // 3. Control de cuotas persistentes por docente (con respaldo en memoria)
   const userId = authData.user.id
-  const minQuota = checkTeacherQuota(minuteBuckets, userId, MAX_PER_MINUTE, 60 * 1000)
+  const minQuota = await consumePersistentUserQuota(adminClient, {
+    userId,
+    bucketKey: 'help_minute',
+    limit: MAX_PER_MINUTE,
+    windowMs: 60 * 1000,
+    fallbackStore: minuteBuckets,
+  })
   if (!minQuota.allowed) {
     return json(
       { error: 'Estás enviando consultas muy rápido. Espera unos segundos e inténtalo de nuevo.' },
@@ -448,7 +438,13 @@ Deno.serve(async (request) => {
   }
 
   if (parsedImage) {
-    const visionQuota = checkTeacherQuota(dailyVisionBuckets, userId, MAX_VISION_PER_DAY, 24 * 60 * 60 * 1000)
+    const visionQuota = await consumePersistentUserQuota(adminClient, {
+      userId,
+      bucketKey: 'help_vision_day',
+      limit: MAX_VISION_PER_DAY,
+      windowMs: 24 * 60 * 60 * 1000,
+      fallbackStore: dailyVisionBuckets,
+    })
     if (!visionQuota.allowed) {
       return json(
         { error: 'Alcanzaste el límite diario de análisis de capturas. Puedes seguir consultando por texto.' },
@@ -457,7 +453,13 @@ Deno.serve(async (request) => {
       )
     }
   } else {
-    const textQuota = checkTeacherQuota(dailyTextBuckets, userId, MAX_TEXT_PER_DAY, 24 * 60 * 60 * 1000)
+    const textQuota = await consumePersistentUserQuota(adminClient, {
+      userId,
+      bucketKey: 'help_text_day',
+      limit: MAX_TEXT_PER_DAY,
+      windowMs: 24 * 60 * 60 * 1000,
+      fallbackStore: dailyTextBuckets,
+    })
     if (!textQuota.allowed) {
       return json(
         { error: 'Alcanzaste el límite diario de consultas ampliadas. Las guías rápidas de EvaluEdu siguen disponibles.' },

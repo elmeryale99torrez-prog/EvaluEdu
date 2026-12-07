@@ -11,12 +11,7 @@ import {
   AnyRecord,
 } from '../_shared/activityEvaluator.ts'
 import { checkRateLimit, getClientIp } from '../_shared/rateLimiter.ts'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { buildCorsHeaders, corsJson } from '../_shared/cors.ts'
 
 const roomFields =
   'id, owner_id, name, code, instructions, status, question_count, student_limit, time_minutes, score_per_question, shuffle_questions, allow_back, created_at, started_at, finished_at, archived_at'
@@ -29,13 +24,6 @@ const guestSessionHours = 6
 
 // deno-lint-ignore no-explicit-any
 type SupabaseAny = any
-
-function json(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
 
 function toPublicParticipant(row: AnyRecord | null | undefined) {
   if (!row || typeof row !== 'object') return null
@@ -216,6 +204,9 @@ async function findParticipant(
 }
 
 Deno.serve(async (request) => {
+  const corsHeaders = buildCorsHeaders(request)
+  const json = (payload: unknown, status = 200) => corsJson(payload, status, request)
+
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405)
 

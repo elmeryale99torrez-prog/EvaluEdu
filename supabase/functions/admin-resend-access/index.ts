@@ -23,8 +23,9 @@ function validateRedirectTo(value: unknown): string | undefined | null {
       const configured = new URL(configuredAppUrl)
       return target.origin === configured.origin ? target.toString() : null
     }
-    const productionOrigin = 'https://elmeryale99torrez-prog.github.io'
+    const productionOrigin = 'https://elmeryaletorrez-alt.github.io'
     if (target.origin === productionOrigin) return target.toString()
+    if (target.origin === 'https://elmeryale99torrez-prog.github.io') return target.toString()
     if (target.origin === 'https://evaluedu.elmer-yale99-torrez.chatgpt.site') return target.toString()
     const isLocalHost = ['localhost', '127.0.0.1'].includes(target.hostname)
     const isPrivateLan = target.hostname.startsWith('192.168.') || target.hostname.startsWith('10.') || target.hostname.startsWith('172.16.') || target.hostname.startsWith('172.17.') || target.hostname.startsWith('172.18.') || target.hostname.startsWith('172.19.') || target.hostname.startsWith('172.2') || target.hostname.startsWith('172.30.') || target.hostname.startsWith('172.31.')

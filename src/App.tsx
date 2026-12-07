@@ -553,7 +553,7 @@ function getAppOrigin(): string {
     const base = window.location.pathname.startsWith('/EvaluEdu') ? '/EvaluEdu' : ''
     return `${window.location.origin}${base}`
   }
-  return (import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://elmeryale99torrez-prog.github.io/EvaluEdu').replace(/\/$/, '')
+  return (import.meta.env.VITE_PUBLIC_APP_URL?.trim() || 'https://elmeryaletorrez-alt.github.io/EvaluEdu').replace(/\/$/, '')
 }
 
 const FEEDBACK_EMAIL = 'elmeryaletorrez@gmail.com'
@@ -4012,6 +4012,8 @@ function RoleLanding({
         <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">Política de privacidad</a>
         {' · '}
         <a href="./terminos.html" target="_blank" rel="noopener noreferrer">Condiciones del servicio</a>
+        {' · '}
+        <a href="./dpa.html" target="_blank" rel="noopener noreferrer">DPA institucional</a>
       </small>
     </div>
   )
@@ -4487,6 +4489,15 @@ function RegisterInstitutionModal({
             />
           </label>
 
+          <p className="modal-subtitle" style={{ marginBottom: '12px' }}>
+            Marco institucional:{' '}
+            <a href="./terminos.html" target="_blank" rel="noopener noreferrer">Condiciones</a>
+            {' · '}
+            <a href="./dpa.html" target="_blank" rel="noopener noreferrer">DPA</a>
+            {' · '}
+            <a href="./reembolsos.html" target="_blank" rel="noopener noreferrer">Reembolsos</a>
+          </p>
+
           <div className="modal-actions">
             <button type="button" className="outline-button" onClick={onClose}>Cancelar</button>
             <button type="submit" className="primary-button">Registrar institución</button>
@@ -4816,6 +4827,22 @@ function AdminDashboard({
                 <small>Resguardo estricto y cifrado de los registros y evaluaciones de los estudiantes.</small>
               </div>
               <strong>Conforme</strong>
+            </div>
+            <div className="health-line">
+              <span className="health-dot ready" />
+              <div>
+                <b>Documentación Legal y Contractual</b>
+                <small>
+                  <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a>
+                  {' · '}
+                  <a href="./terminos.html" target="_blank" rel="noopener noreferrer">Condiciones</a>
+                  {' · '}
+                  <a href="./dpa.html" target="_blank" rel="noopener noreferrer">DPA institucional</a>
+                  {' · '}
+                  <a href="./reembolsos.html" target="_blank" rel="noopener noreferrer">Reembolsos</a>
+                </small>
+              </div>
+              <strong>Vigente</strong>
             </div>
           </section>
 

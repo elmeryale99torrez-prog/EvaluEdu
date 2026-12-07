@@ -1,20 +1,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { buildCorsHeaders, corsJson } from '../_shared/cors.ts'
+import { consumePersistentUserQuota } from '../_shared/persistentRateLimit.ts'
 import { checkRateLimit, getClientIp } from '../_shared/rateLimiter.ts'
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
 const MAX_MARKDOWN_CHARS = 120_000
-
-function json(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
+const MAX_ANALYZE_PER_MINUTE = 6
+const MAX_ANALYZE_PER_DAY = 40
 
 function normalizeRoles(value: unknown, primaryRole: string): string[] {
   const available = Array.isArray(value)
@@ -258,7 +249,10 @@ async function callNvidiaNim(
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  const json = (payload: unknown, status = 200, extraHeaders?: Record<string, string>) =>
+    corsJson(payload, status, request, extraHeaders)
+
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(request) })
   if (request.method !== 'POST') return json({ ok: false, error: 'Método no permitido.' }, 405)
 
   const authorization = request.headers.get('Authorization')
@@ -296,12 +290,41 @@ Deno.serve(async (request) => {
     return json({ ok: false, error: 'Solo docentes autorizados pueden importar documentos.' }, 403)
   }
 
-  // 2. Rate limiting con presupuesto oficial del repositorio
+  // 2. Rate limiting rápido por IP + cuotas persistentes en PostgreSQL por docente
   const rate = checkRateLimit('general', getClientIp(request), authData.user.id)
   if (!rate.allowed) {
     return json(
       { ok: false, error: `Demasiadas solicitudes seguidas. Intenta de nuevo en ${rate.retryAfter} s.` },
       429,
+      { 'Retry-After': String(rate.retryAfter) }
+    )
+  }
+
+  const minQuota = await consumePersistentUserQuota(adminClient, {
+    userId: authData.user.id,
+    bucketKey: 'doc_analyze_minute',
+    limit: MAX_ANALYZE_PER_MINUTE,
+    windowMs: 60 * 1000,
+  })
+  if (!minQuota.allowed) {
+    return json(
+      { ok: false, error: `Estás analizando documentos muy rápido. Intenta de nuevo en ${minQuota.retryAfter} s.` },
+      429,
+      { 'Retry-After': String(minQuota.retryAfter) }
+    )
+  }
+
+  const dayQuota = await consumePersistentUserQuota(adminClient, {
+    userId: authData.user.id,
+    bucketKey: 'doc_analyze_day',
+    limit: MAX_ANALYZE_PER_DAY,
+    windowMs: 24 * 60 * 60 * 1000,
+  })
+  if (!dayQuota.allowed) {
+    return json(
+      { ok: false, error: 'Alcanzaste el límite diario de análisis de documentos con IA.' },
+      429,
+      { 'Retry-After': String(dayQuota.retryAfter) }
     )
   }
 

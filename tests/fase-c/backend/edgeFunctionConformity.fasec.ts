@@ -633,6 +633,61 @@ describe('Fase C · Suite Integral de Conformidad del Servidor (LAB-C-001)', () 
       expect(data.metrics.totalAttempts).toBe(1)
     })
 
+    it('admin-platform-data: un director institucional solo recibe métricas de su colegio (cero fuga cross-tenant)', async () => {
+      const directorA = { id: 'director-a-uuid', email: 'director@colegio-a.edu' }
+      const teacherA = { id: 'teacher-a-uuid', email: 'profe@colegio-a.edu' }
+      const teacherB = { id: 'teacher-b-uuid', email: 'profe@colegio-b.edu' }
+
+      mockStore.authUsers.push(directorA, teacherA, teacherB)
+      mockStore.profiles.set(directorA.id, { id: directorA.id, role: 'admin', roles: ['admin'], display_name: 'Director A' })
+      mockStore.profiles.set(teacherA.id, { id: teacherA.id, role: 'teacher', roles: ['teacher'], display_name: 'Profe A' })
+      mockStore.profiles.set(teacherB.id, { id: teacherB.id, role: 'teacher', roles: ['teacher'], display_name: 'Profe B' })
+
+      mockStore.institutionMemberships = [
+        { institution_id: 'inst-a', user_id: directorA.id, email: directorA.email, role: 'admin', status: 'active' },
+        { institution_id: 'inst-a', user_id: teacherA.id, email: teacherA.email, role: 'teacher', status: 'active' },
+        { institution_id: 'inst-b', user_id: teacherB.id, email: teacherB.email, role: 'teacher', status: 'active' },
+      ]
+
+      mockStore.activities.set('act-a1', { id: 'act-a1', owner_id: teacherA.id })
+      mockStore.activities.set('act-b1', { id: 'act-b1', owner_id: teacherB.id })
+      mockStore.activities.set('act-b2', { id: 'act-b2', owner_id: teacherB.id })
+
+      mockStore.evaluationTemplates.set('tpl-a1', { id: 'tpl-a1', owner_id: teacherA.id })
+      mockStore.evaluationTemplates.set('tpl-b1', { id: 'tpl-b1', owner_id: teacherB.id })
+
+      mockStore.rooms.set('room-a1', { id: 'room-a1', owner_id: teacherA.id, status: 'active' })
+      mockStore.rooms.set('room-b1', { id: 'room-b1', owner_id: teacherB.id, status: 'active' })
+
+      mockStore.attempts.set('att-a1', { id: 'att-a1', room_id: 'room-a1', participant_id: 'part-a1' })
+      mockStore.attempts.set('att-b1', { id: 'att-b1', room_id: 'room-b1', participant_id: 'part-b1' })
+      mockStore.attempts.set('att-b2', { id: 'att-b2', room_id: 'room-b1', participant_id: 'part-b2' })
+
+      setActiveMockDbStore(mockStore, directorA)
+
+      const req = new Request('http://localhost/admin-platform-data', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-director-a-jwt',
+          'x-forwarded-for': '10.10.0.55',
+        },
+      })
+
+      const res = await platformDataHandler(req)
+      expect(res.status).toBe(200)
+      const data = await res.json()
+      expect(data.scope).toBe('institution')
+      expect(data.metrics).toEqual({
+        users: 2,
+        totalRooms: 1,
+        activeRooms: 1,
+        publishedActivities: 1,
+        templates: 1,
+        totalAttempts: 1,
+      })
+    })
+
     it('admin-create-pilot-teacher: rechaza con 409 si el correo ya existe (protección de cuentas)', async () => {
       const adminUser = { id: 'admin-user-uuid', email: 'admin@evaluedu.org' }
       mockStore.authUsers.push(adminUser)

@@ -121,7 +121,7 @@
         </div>
       </header>
 
-      <p><strong>Última actualización:</strong> 26 de noviembre de 2026</p>
+      <p><strong>Última actualización:</strong> 7 de diciembre de 2026</p>
       <p>
         En <strong>EvaluEdu</strong> respetamos la autonomía docente y la privacidad de estudiantes, profesores e instituciones educativas. Esta política describe con total transparencia qué datos se procesan, con qué finalidad y cómo se protegen.
       </p>
@@ -152,22 +152,36 @@
         <li><strong>Cumplimiento con Google:</strong> El uso y transferencia de información recibida de las APIs de Google por parte de EvaluEdu cumple estrictamente con la <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Política de Datos de Usuario de los Servicios de API de Google</a>, incluidos los requisitos de Uso Limitado (<em>Limited Use</em>).</li>
       </ul>
 
-      <h2>4. Revocación de permisos y derechos del usuario</h2>
+      <h2>4. Infraestructura y servicios opcionales de apoyo docente</h2>
+      <ul>
+        <li><strong>Alojamiento y base de datos:</strong> Los datos operativos (perfiles docentes y directivos, plantillas, actividades, salas, intentos estudiantiles y registros de auditoría) se gestionan mediante <strong>Supabase</strong> (región <code>sa-east-1</code>) con políticas de aislamiento a nivel de fila (<em>Row Level Security</em>). La aplicación web estática se distribuye mediante <strong>GitHub Pages</strong>.</li>
+        <li><strong>Asistente Docente Híbrido e importación inteligente (opcionales):</strong> Cuando un docente autenticado decide usar las herramientas opcionales de apoyo en línea (análisis de texto pedagógico o asistente de soporte con captura de pantalla), la plataforma puede consultar proveedores externos de inteligencia artificial (<strong>Google Gemini API</strong> y <strong>NVIDIA NIM API</strong>) previa sanitización automática de correos electrónicos y teléfonos.</li>
+        <li><strong>Aislamiento absoluto respecto a estudiantes:</strong> Las capturas de pantalla opcionales del asistente se procesan únicamente en memoria RAM y nunca se almacenan. Los proveedores externos de inteligencia artificial <strong>jamás reciben listas, identidades, respuestas ni calificaciones de estudiantes</strong>.</li>
+      </ul>
+
+      <h2>5. Conservación y eliminación de datos</h2>
       <p>
-        El docente puede revocar en cualquier momento el acceso concedido a EvaluEdu desde la configuración de seguridad de su cuenta en <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>. También puede eliminar sus plantillas, actividades y salas directamente desde su panel docente.
+        Los datos pedagógicos e institucionales se conservan mientras el piloto o la cuenta permanezcan activos. El docente puede eliminar plantillas, actividades y salas desde su panel, y los detalles contractuales de tratamiento institucional B2B se encuentran descritos en nuestro <a href="./dpa.html">Acuerdo de Procesamiento de Datos (DPA)</a>.
       </p>
 
-      <h2>5. Contacto</h2>
+      <h2>6. Revocación de permisos y derechos del usuario</h2>
+      <p>
+        El docente puede revocar en cualquier momento el acceso concedido a Google Drive desde la configuración de seguridad de su cuenta en <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>. También puede solicitar la eliminación o corrección de su cuenta docente mediante su administrador institucional o nuestro canal de contacto.
+      </p>
+
+      <h2>7. Contacto</h2>
       <p>
         Para consultas sobre privacidad, protección de datos o eliminación de cuenta, escribe a:
-        <a href="mailto:elmer.yale99.torrez@gmail.com">elmer.yale99.torrez@gmail.com</a>.
+        <a href="mailto:elmeryaletorrez@gmail.com">elmeryaletorrez@gmail.com</a>.
       </p>
 
       <footer>
         <span>EvaluEdu · Plataforma de evaluación formativa</span>
         <span>
           <a href="./">Volver a EvaluEdu</a> ·
-          <a href="./terminos.html">Condiciones del servicio</a>
+          <a href="./terminos.html">Condiciones del servicio</a> ·
+          <a href="./dpa.html">DPA institucional</a> ·
+          <a href="./reembolsos.html">Reembolsos</a>
         </span>
       </footer>
     </main>

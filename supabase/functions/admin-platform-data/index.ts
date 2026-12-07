@@ -1,19 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { buildCorsHeaders, corsJson } from '../_shared/cors.ts'
+import { checkRateLimit, getClientIp } from '../_shared/rateLimiter.ts'
 
 type AnyRecord = Record<string, any>
-
-function json(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
 
 function roles(value: unknown, primaryRole: string) {
   const available = Array.isArray(value) ? value.filter((item): item is string => item === 'admin' || item === 'teacher') : []
@@ -21,11 +10,22 @@ function roles(value: unknown, primaryRole: string) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  const json = (payload: unknown, status = 200, extraHeaders?: Record<string, string>) =>
+    corsJson(payload, status, request, extraHeaders)
+
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(request) })
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405)
 
   const authorization = request.headers.get('Authorization')
   const token = authorization?.replace(/^Bearer\s+/i, '')
+  const rateLimit = checkRateLimit('general', getClientIp(request), token)
+  if (!rateLimit.allowed) {
+    return json(
+      { error: 'Demasiadas solicitudes administrativas. Espera un momento antes de reintentar.', retryAfter: rateLimit.retryAfter },
+      429,
+      { 'Retry-After': String(rateLimit.retryAfter) }
+    )
+  }
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const publishableKey = Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? ''
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -79,15 +79,32 @@ Deno.serve(async (request) => {
   }
 
   // Consultas estrictamente agregadas e institucionales (sin espionaje del aula: no se consultan attempt_answers individuales)
-  const [authUsersResult, profileResult, roomCountResult, activityCountResult, templateCountResult, attemptCountResult, auditResult] = await Promise.all([
+  const scopedOwnerIds = scopedUserIds ? Array.from(scopedUserIds) : null
+  const scopedActivitiesQuery = scopedOwnerIds
+    ? adminClient.from('activities').select('id', { count: 'exact', head: true }).in('owner_id', scopedOwnerIds)
+    : adminClient.from('activities').select('id', { count: 'exact', head: true })
+  const scopedTemplatesQuery = scopedOwnerIds
+    ? adminClient.from('evaluation_templates').select('id', { count: 'exact', head: true }).in('owner_id', scopedOwnerIds)
+    : adminClient.from('evaluation_templates').select('id', { count: 'exact', head: true })
+
+  const [authUsersResult, profileResult, roomCountResult, activityCountResult, templateCountResult, auditResult] = await Promise.all([
     adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     adminClient.from('profiles').select('id, display_name, role, roles, created_at, updated_at'),
     adminClient.from('rooms').select('id, status, owner_id', { count: 'exact' }),
-    adminClient.from('activities').select('id', { count: 'exact', head: true }),
-    adminClient.from('evaluation_templates').select('id', { count: 'exact', head: true }),
-    adminClient.from('attempts').select('id', { count: 'exact', head: true }),
+    scopedActivitiesQuery,
+    scopedTemplatesQuery,
     adminClient.from('audit_events').select('id, actor_id, event_type, entity_type, entity_id, metadata, created_at').order('created_at', { ascending: false }).limit(100),
   ])
+
+  const allRawRooms = (roomCountResult.data ?? []) as AnyRecord[]
+  const rawRooms = scopedUserIds ? allRawRooms.filter((r) => scopedUserIds!.has(String(r.owner_id))) : allRawRooms
+  const scopedRoomIds = rawRooms.map((r) => String(r.id)).filter(Boolean)
+
+  const attemptCountResult = scopedUserIds
+    ? scopedRoomIds.length > 0
+      ? await adminClient.from('attempts').select('id', { count: 'exact', head: true }).in('room_id', scopedRoomIds)
+      : { count: 0, error: null }
+    : await adminClient.from('attempts').select('id', { count: 'exact', head: true })
 
   const firstError = [profileResult, roomCountResult, activityCountResult, templateCountResult, attemptCountResult, auditResult].find((result) => result.error)?.error
   if (firstError || authUsersResult.error) return json({ error: firstError?.message ?? authUsersResult.error?.message ?? 'No pudimos cargar los datos administrativos.' }, 500)
@@ -111,8 +128,6 @@ Deno.serve(async (request) => {
     }
   })
 
-  const allRawRooms = (roomCountResult.data ?? []) as AnyRecord[]
-  const rawRooms = scopedUserIds ? allRawRooms.filter((r) => scopedUserIds!.has(String(r.owner_id))) : allRawRooms
   const activeRooms = rawRooms.filter((r) => r.status === 'active').length
   const totalRooms = scopedUserIds ? rawRooms.length : (roomCountResult.count ?? rawRooms.length)
 

@@ -2,6 +2,13 @@ node_modules/
 dist/
 .env.local
 *.bak
+*.tar.gz
 supabase/.temp/
 promo-evaluedu/
 src/knowledge/.obsidian/
+.openai/
+.tmp-pdf-review/
+brag-output/
+brag-output-directores/
+brag-output-docentes/
+oficina-agentes/

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Acuerdo de Procesamiento de Datos (DPA) · EvaluEdu</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f3f5fa;
+        --paper: #ffffff;
+        --subtle: #edf1f7;
+        --ink: #253047;
+        --heading: #182238;
+        --muted: #536078;
+        --line: #ccd4e1;
+        --primary: #3456b2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111315;
+          --paper: #1d2024;
+          --subtle: #25292f;
+          --ink: #e5e8ee;
+          --heading: #f5f6f9;
+          --muted: #acb5c4;
+          --line: #424852;
+          --primary: #a5b9f3;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        padding: 32px 16px 64px;
+      }
+      main {
+        max-width: 840px;
+        margin: 0 auto;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: clamp(24px, 4vw, 44px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding-bottom: 20px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--line);
+      }
+      header img {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 4px 0 0;
+        font-size: clamp(21px, 3vw, 27px);
+        color: var(--heading);
+      }
+      h2 {
+        margin: 28px 0 10px;
+        font-size: 17px;
+        color: var(--heading);
+      }
+      p, li {
+        font-size: 14.5px;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      .callout {
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin: 18px 0;
+      }
+      .table-wrap {
+        overflow-x: auto;
+        margin: 14px 0 18px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      th, td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      th {
+        background: var(--subtle);
+        color: var(--heading);
+        font-weight: 600;
+      }
+      a {
+        color: var(--primary);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      footer {
+        margin-top: 36px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="./icon-192.png" alt="Logotipo de EvaluEdu" />
+        <div>
+          <p class="eyebrow">EVALUEDU · PROTECCIÓN DE DATOS B2B</p>
+          <h1>Acuerdo de Procesamiento de Datos (DPA)</h1>
+        </div>
+      </header>
+
+      <p><strong>Última actualización:</strong> 7 de diciembre de 2026</p>
+      <div class="callout">
+        <p style="margin: 0;">
+          <strong>Estado del documento (modelo operativo base):</strong> Este documento describe la arquitectura real de privacidad y seguridad de <strong>EvaluEdu</strong> como base contractual para uso institucional. Antes de celebrar contratos pagos con centros educativos, debe completarse con los datos legales del titular y validarse conforme a la normativa aplicable en la jurisdicción del cliente.
+        </p>
+      </div>
+
+      <h2>1. Partes y roles de tratamiento</h2>
+      <ul>
+        <li><strong>La Institución Educativa (Responsable del Tratamiento):</strong> Determina los fines académicos, autoriza el alta de su cuerpo docente y decide la aplicación de evaluaciones dentro de su entorno institucional.</li>
+        <li><strong>EvaluEdu (Encargado del Tratamiento):</strong> Opera la plataforma tecnológica por cuenta y siguiendo las instrucciones de la Institución, conforme a la <a href="./privacidad.html">Política de Privacidad</a> y las <a href="./terminos.html">Condiciones del Servicio</a>.</li>
+      </ul>
+
+      <h2>2. Objeto, duración y finalidad</h2>
+      <p>
+        EvaluEdu trata los datos estrictamente necesarios para prestar el servicio de evaluación formativa activa: gestión de cuentas y cupos docentes, creación de actividades pedagógicas, ejecución de salas de evaluación en tiempo real, cálculo seguro de puntajes en servidor y exportación privada de evidencias para el docente propietario. El tratamiento permanece vigente mientras exista una relación de servicio o piloto activo con la Institución.
+      </p>
+
+      <h2>3. Categorías de interesados y datos tratados</h2>
+      <ul>
+        <li><strong>Docentes y administradores institucionales:</strong> Nombre visible, correo electrónico institucional, rol asignado (<code>teacher</code> o <code>admin</code>) y registros de auditoría administrativa y de acceso.</li>
+        <li><strong>Estudiantes (sin creación de cuentas):</strong> Nombre o identificador de ingreso proporcionado para la sala, respuestas enviadas, marcas de tiempo, omisiones y puntaje calculado en el servidor. No se solicitan contraseñas, correos electrónicos personales ni perfiles permanentes de estudiante.</li>
+      </ul>
+
+      <h2>4. Medidas técnicas y organizativas de seguridad</h2>
+      <ul>
+        <li><strong>Aislamiento de acceso (RLS):</strong> Políticas de seguridad a nivel de fila (<em>Row Level Security</em>) en base de datos para separar los recursos de cada docente e institución.</li>
+        <li><strong>Sesiones estudiantiles efímeras:</strong> Acceso por código de sala mediante token opaco almacenado únicamente por su hash criptográfico, con expiración automática a las 6 horas.</li>
+        <li><strong>Evaluación protegida en servidor:</strong> Las claves de respuesta se omiten de las proyecciones enviadas al navegador del estudiante; la calificación se ejecuta exclusivamente en servidor mediante transacción atómica.</li>
+        <li><strong>Autonomía de cátedra (cero espionaje):</strong> Los perfiles administrativos gestionan únicamente cupos y licencias; no tienen acceso a salas activas, respuestas ni calificaciones individuales de los grupos docentes.</li>
+        <li><strong>Auditoría inmutable:</strong> Los eventos de seguridad y administración de accesos se registran en <code>audit_events</code> con bloqueo de modificación y borrado a nivel de base de datos.</li>
+        <li><strong>Protección en funciones de apoyo docente:</strong> Las herramientas opcionales de asistencia e importación sanitizan correos y teléfonos antes de consultar modelos externos, procesan capturas de pantalla únicamente en memoria RAM sin guardarlas y jamás acceden a tablas de estudiantes ni calificaciones.</li>
+      </ul>
+
+      <h2>5. Subprocesadores autorizados</h2>
+      <p>Para operar la plataforma, EvaluEdu utiliza la siguiente infraestructura técnica:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Subprocesador</th>
+              <th>Función en EvaluEdu</th>
+              <th>Alcance de datos</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Supabase</strong></td>
+              <td>Base de datos PostgreSQL, autenticación, sincronización en tiempo real y Edge Functions (región <code>sa-east-1</code>).</td>
+              <td>Perfiles docentes/directivos, plantillas, actividades, salas, intentos estudiantiles y registros de auditoría.</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Pages</strong></td>
+              <td>Distribución estática de la aplicación web progresiva (PWA).</td>
+              <td>Archivos estáticos del frontend; no almacena bases de datos ni respuestas de estudiantes.</td>
+            </tr>
+            <tr>
+              <td><strong>Google LLC (Google Drive API)</strong></td>
+              <td>Adjunto voluntario de documentos docentes mediante permiso restringido <code>drive.file</code>.</td>
+              <td>Lectura temporal en memoria del navegador únicamente del archivo elegido por el docente; sin almacenamiento del archivo original en servidor.</td>
+            </tr>
+            <tr>
+              <td><strong>Google LLC (Gemini API) y NVIDIA Corporation (NVIDIA NIM API)</strong></td>
+              <td>Opcionales y exclusivos para el docente: análisis de texto pedagógico para proponer actividades y asistente de soporte docente.</td>
+              <td>Solo texto pedagógico o consultas docentes sanitizadas; nunca reciben listas, respuestas ni calificaciones de estudiantes.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>6. Asistencia, notificación de incidentes y término del servicio</h2>
+      <ul>
+        <li><strong>Derechos de los interesados:</strong> EvaluEdu colaborará con la Institución para atender solicitudes de acceso, rectificación o eliminación de datos dentro de los controles disponibles en el sistema.</li>
+        <li><strong>Notificación de brechas de seguridad:</strong> En caso de confirmarse un incidente que afecte datos personales bajo custodia de EvaluEdu, se notificará al contacto directivo designado sin dilación indebida <em>([definir plazo contractual, p. ej., dentro de las 48 a 72 horas posteriores a la confirmación])</em>.</li>
+        <li><strong>Devolución y eliminación al finalizar:</strong> Al término del piloto o contrato institucional, los docentes podrán exportar sus evidencias y reportes en CSV; posteriormente, los datos asociados a la institución se eliminarán o anonimizarán según el calendario acordado, salvo obligación legal de conservación.</li>
+      </ul>
+
+      <h2>7. Campos pendientes antes de firma comercial</h2>
+      <div class="callout">
+        <ul style="margin: 0; padding-left: 18px;">
+          <li><strong>Entidad proveedora y registro fiscal:</strong> <em>[Razón social o titular legal, documento tributario y domicilio]</em>.</li>
+          <li><strong>Contacto formal de privacidad:</strong> <em>[Correo institucional de privacidad/DPO; provisionalmente <a href="mailto:elmeryaletorrez@gmail.com">elmeryaletorrez@gmail.com</a>]</em>.</li>
+          <li><strong>Ley aplicable y jurisdicción:</strong> <em>[País y tribunales competentes acordados con la institución]</em>.</li>
+          <li><strong>Plazo de retención post-contrato y notificación de incidentes:</strong> <em>[Ej. 30 días para exportación/borrado y 48–72 h para aviso de brechas]</em>.</li>
+        </ul>
+      </div>
+
+      <footer>
+        <span>EvaluEdu · Plataforma de evaluación formativa</span>
+        <span>
+          <a href="./">Volver a EvaluEdu</a> ·
+          <a href="./privacidad.html">Política de privacidad</a> ·
+          <a href="./terminos.html">Condiciones del servicio</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>

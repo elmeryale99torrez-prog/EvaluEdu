@@ -11,6 +11,7 @@ export interface MockDbStore {
   attempts: Map<string, any>
   attemptAnswers: any[]
   profiles: Map<string, any>
+  institutionMemberships?: any[]
   auditEvents: any[]
   evaluationTemplates: Map<string, any>
   authUsers: any[]
@@ -28,6 +29,7 @@ export function createMockDbStore(): MockDbStore {
     attempts: new Map(),
     attemptAnswers: [],
     profiles: new Map(),
+    institutionMemberships: [],
     auditEvents: [],
     evaluationTemplates: new Map(),
     authUsers: [],
@@ -425,11 +427,16 @@ export function buildMockSupabaseClient(store: MockDbStore, authUser: any = null
 
           if (currentTable === 'activities') {
             const inIds = filterIn['id']
+            const inOwners = filterIn['owner_id']
             let result: any[] = []
             if (inIds) {
               result = inIds.map((id) => store.activities.get(id)).filter(Boolean)
             } else {
               result = Array.from(store.activities.values())
+            }
+            if (inOwners) {
+              const ownerSet = new Set(inOwners)
+              result = result.filter((row) => ownerSet.has(row.owner_id))
             }
             if (isCountHead) {
               return { count: result.length, error: null }
@@ -438,11 +445,28 @@ export function buildMockSupabaseClient(store: MockDbStore, authUser: any = null
           }
 
           if (currentTable === 'evaluation_templates') {
-            const result = Array.from(store.evaluationTemplates.values())
+            let result = Array.from(store.evaluationTemplates.values())
+            const inOwners = filterIn['owner_id']
+            if (inOwners) {
+              const ownerSet = new Set(inOwners)
+              result = result.filter((row) => ownerSet.has(row.owner_id))
+            }
             if (isCountHead) {
               return { count: result.length, error: null }
             }
             return { data: result, count: result.length, error: null }
+          }
+
+          if (currentTable === 'institution_memberships') {
+            let list = [...(store.institutionMemberships ?? [])]
+            for (const [col, val] of Object.entries(filterEq)) {
+              list = list.filter((row) => row[col] === val)
+            }
+            for (const [col, vals] of Object.entries(filterIn)) {
+              const set = new Set(vals)
+              list = list.filter((row) => set.has(row[col]))
+            }
+            return { data: list, error: null }
           }
 
           if (currentTable === 'profiles') {
@@ -502,7 +526,12 @@ export function buildMockSupabaseClient(store: MockDbStore, authUser: any = null
               const attempt = Array.from(store.attempts.values()).find((a) => a.participant_id === partId)
               return { data: attempt ?? null, error: null }
             }
-            const allAttempts = Array.from(store.attempts.values())
+            let allAttempts = Array.from(store.attempts.values())
+            const inRooms = filterIn['room_id']
+            if (inRooms) {
+              const roomSet = new Set(inRooms)
+              allAttempts = allAttempts.filter((a) => roomSet.has(a.room_id))
+            }
             if (isCountHead) {
               return { count: allAttempts.length, error: null }
             }
